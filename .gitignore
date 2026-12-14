@@ -54,3 +54,6 @@ Thumbs.db
 /_probe2/logs/
 /_probe2/_unzip_test/
 /_probe2/build_report_template.py
+
+# ===================== 个人答辩准备资料（不进仓库） =====================
+/答辩材料/
