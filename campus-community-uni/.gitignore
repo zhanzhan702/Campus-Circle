@@ -1,0 +1,24 @@
+# 依赖与构建产物
+node_modules
+dist
+unpackage
+*.local
+
+# 包管理器缓存放在工程内部（见 .npmrc）
+.npm-cache
+
+# 读取实验指导书时产生的临时文件
+_read_doc.py
+_doc_text.txt
+_media
+_shots/*
+!_shots/final/
+_probe
+_package
+
+# 编辑器 / 系统文件
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.log

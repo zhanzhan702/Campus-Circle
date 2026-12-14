@@ -1,0 +1,163 @@
+# 校园圈 · 前端工程（uni-app + Vue 3）
+
+> 校园信息与活动交互平台的移动端，配套后端为同目录的 `campus-server`（Spring Boot 4.1.2 + MySQL 8，端口 3100）。
+> 项目总览、报告、演示视频与答辩材料见上级目录 [README.md](../README.md)。
+
+## 一、技术栈
+
+| 项 | 版本 / 说明 |
+| --- | --- |
+| 跨端框架 | uni-app 3.0（Vue 3 编译器），一套代码编译 H5 与微信小程序 |
+| 视图框架 | Vue 3.4.21（组合式 API / `<script setup>`） |
+| 构建工具 | Vite 5.2.8 + @dcloudio/vite-plugin-uni；H5 开发端口 **5181** |
+| 状态管理 | Pinia 2.1.7（auth / feed / activity / message / ui） |
+| 样式 | SCSS + rpx，主题变量集中在 `App.vue` 与 `uni.scss` |
+| 图标 | 自研 `so-icon`（base64 内联字体，H5 / 小程序通用） |
+
+## 二、目录结构
+
+```
+campus-community-uni/
+├── index.html
+├── vite.config.js                # 端口 5181、轮询监听（避免 Windows EBUSY）
+├── package.json                  # dev:h5 / build:h5 / dev:mp-weixin / build:mp-weixin
+└── src/
+    ├── main.js                   # createSSRApp + Pinia 挂载
+    ├── App.vue                   # 全局主题变量、启动恢复登录态、未读数同步
+    ├── pages.json                # 27 个页面 + 5 个 tabBar + 窗口样式
+    ├── manifest.json             # 应用信息、H5 hash 路由、小程序配置
+    ├── uni.scss                  # 全局 SCSS 变量
+    ├── common/
+    │   ├── config.js             # BASE_URL、角色/类型/分类字典、演示账号、主题色
+    │   ├── format.js             # 相对时间、活动时间、图片地址、千分位
+    │   └── iconfont.css          # 字体图标（base64）
+    ├── utils/
+    │   ├── request.js            # uni.request 封装：JWT 注入、401/403/超时处理、上传
+    │   └── authGuard.js          # 页面登录守卫（onShow 校验令牌）
+    ├── stores/                   # 5 个 Pinia Store
+    │   ├── auth.js               # 登录态、用户资料、持久化
+    │   ├── feed.js               # 动态列表、分页、话题、点赞/收藏
+    │   ├── activity.js           # 活动列表/详情、报名、签到、评价
+    │   ├── message.js            # 私信会话、系统通知、未读数
+    │   └── ui.js                 # tabBar 徽标、全局提示
+    ├── components/              # 13 个自研组件（easycom 自动注册）
+    │   ├── page-header/          # 自定义渐变导航栏
+    │   ├── post-card/            # 动态卡片（点赞/评论/收藏/预览）
+    │   ├── activity-card/        # 活动卡片
+    │   ├── image-grid/           # 图片九宫格（1/2~4/5+ 三种布局）
+    │   ├── comment-sheet/        # 评论弹层组件（详情页已改为底部固定输入栏，组件保留备用）
+    │   ├── rating-stars/         # 星级评分（支持只读）
+    │   ├── avatar-view/          # 文字头像（姓名首字 + 颜色）
+    │   ├── stat-item/            # 统计数字
+    │   ├── so-icon/              # 字体图标
+    │   ├── so-popup/             # 弹层容器
+    │   ├── so-load-more/         # 加载更多状态
+    │   ├── skeleton-list/        # 骨架屏
+    │   └── empty-state/          # 空状态
+    ├── static/tabbar/            # tabBar 图标（5 组普通/选中）
+    └── pages/                    # 27 个页面（见下）
+```
+
+## 三、页面清单（27 个）
+
+| 分组 | 页面 | 路径 |
+| --- | --- | --- |
+| tabBar（5） | 首页 | `pages/index/index` |
+| | 活动列表 | `pages/activity/list` |
+| | 发布动态 | `pages/publish/publish` |
+| | 消息中心 | `pages/message/list` |
+| | 我的 | `pages/mine/mine` |
+| 登录/注册（2） | 登录（演示账号填充） | `pages/login/login` |
+| | 注册 | `pages/register/register` |
+| 社区互动（8） | 动态详情 + 评论 | `pages/post/detail` |
+| | 话题与搜索 | `pages/topic/topic` |
+| | 个人主页 | `pages/user/home` |
+| | 编辑资料 | `pages/user/edit` |
+| | 我的动态 | `pages/mine/posts` |
+| | 我的收藏（动态/活动） | `pages/mine/favorites` |
+| | 系统通知 | `pages/notice/list` |
+| | 私信聊天（支持活动卡片） | `pages/message/chat` |
+| 活动闭环（6） | 活动详情 | `pages/activity/detail` |
+| | 报名表单 | `pages/activity/signup` |
+| | 签到（4 位码） | `pages/activity/signin` |
+| | 活动评价 | `pages/activity/evaluate` |
+| | 我的报名 / 我的评价 | `pages/mine/enrollments`、`pages/mine/evaluations` |
+| 角色功能（6） | 发布活动（教师） | `pages/teacher/activity-edit` |
+| | 活动管理（名单/统计，教师） | `pages/teacher/activity-manage` |
+| | 内容审核（管理员） | `pages/admin/review` |
+| | 通知管理（管理员） | `pages/admin/notices` |
+| | 用户管理（管理员） | `pages/admin/users` |
+| | 关于 | `pages/about/about` |
+
+## 四、运行与构建
+
+前置条件：Node.js ≥ 18（开发用 24.19.0），且后端已在 `http://localhost:3100` 启动。
+
+```bash
+# 安装依赖（若 node_modules 未提供）
+npm install
+
+# H5 开发（http://localhost:5181）
+npm run dev:h5
+
+# H5 生产构建 → dist/build/h5
+npm run build:h5
+
+# 微信小程序构建 → dist/build/mp-weixin（用微信开发者工具导入）
+npm run build:mp-weixin
+```
+
+后端地址在 `src/common/config.js` 的 `BASE_URL` 中修改（默认 `http://localhost:3100`）。
+
+## 五、演示账号（密码均 `123456`）
+
+| 角色 | 账号 | 姓名 |
+| --- | --- | --- |
+| 学生 | `20240101` | 林晓雨（另有 20240102–20240121 共 20 名学生） |
+| 教师 | `teacher` | 陈思远 |
+| 管理员 | `admin` | 管理员 |
+
+## 六、关键实现说明
+
+### 1. 请求封装与登录态
+
+`utils/request.js` 统一拼接 baseURL、注入 `Authorization: Bearer <token>`、区分 401/403/超时：
+401 清空缓存、广播 `campus:logout` 事件并 `reLaunch` 登录页；登录/注册请求传 `redirectOn401: false`，
+避免「密码错误」被当成登录过期。登录态存于本地缓存 `campus_auth`（token + user），刷新页面不丢。
+
+### 2. 状态管理（Pinia）
+
+- `auth`：token、user（role / points / avatarColor），`restore / login / register / fetchMe / updateProfile / logout`；
+- `feed`：动态列表 + 分页 + 话题 + 排序，点赞走**局部更新**（只改对应卡片的 liked / likeCount，不重拉列表）；
+- `activity`：活动列表与筛选、详情、报名/取消、签到、评价、教师端名单与统计；
+- `message`：私信会话、系统通知、两类未读数；
+- `ui`：tabBar 红点（消息 Tab index=3）、全局 toast / confirm。
+
+### 3. 组件与跨端适配
+
+- 组件全部放在 `components/组件名/组件名.vue`，由 easycom 自动注册，页面无需 import；
+- 图标、弹层、加载更多使用自研 `so-icon / so-popup / so-load-more`：
+  开发用的 uni-app alpha 版编译器未预处理 node_modules 中的条件编译，`uni-icons`、`uni-popup`
+  在小程序端会报 `weex is not defined`、`windowWidth 重复声明`，因此改为不依赖条件编译的自研实现，
+  源码中也不使用 `#ifdef`，平台差异用 `uni.getSystemInfoSync().uniPlatform` 运行时判断。
+
+### 4. 动态 UI
+
+骨架屏、空状态、下拉刷新、上拉加载、点赞/收藏即时反馈、底部评论输入栏与回复提示条、图片全屏预览、
+tabBar 未读红点与已读联动、通知类型与角色菜单的动态渲染。
+
+## 七、与后端联调约定
+
+- 接口以 `campus-server/API.md` 为准；统一前缀 `/api`，成功直接返回数据（分页为 `{ list, total, page, pageSize }`），
+  失败返回 `{ code, message }`；
+- 图片返回相对路径 `/uploads/xxx.jpg`，`format.js` 的 `imageUrl()` 负责拼接（便于换域名部署）；
+- 未登录访问受保护接口返回 401；学生访问 `/api/admin/**` 返回 403；
+- 动态发布后为 `pending`，需管理员审核通过才出现在广场；被禁用账号登录返回 403。
+
+## 八、构建验证
+
+| 项目 | 结果 |
+| --- | --- |
+| `npm run build:h5` | 成功 |
+| `npm run build:mp-weixin` | 成功（27 个页面均生成 wxml，可导入微信开发者工具） |
+| Chrome 无头端到端（390×844） | 18/18 交互断言通过，控制台 0 未处理异常 |

@@ -1,0 +1,269 @@
+<template>
+  <view class="page">
+    <view v-if="loading" class="loading-wrap">
+      <skeleton-list :rows="2"></skeleton-list>
+    </view>
+
+    <template v-else-if="detail">
+      <view class="cover-wrap">
+        <image class="cover" :src="imageUrl(detail.cover)" mode="aspectFill"></image>
+        <view class="status-badge" :class="statusMeta.cls">{{ statusMeta.label }}</view>
+      </view>
+
+      <view class="content">
+        <view class="main-card">
+          <text class="title">{{ detail.title }}</text>
+          <view class="meta-row">
+            <so-icon type="calendar" size="14" color="#8a94a6"></so-icon>
+            <text class="meta-text">{{ formatDateTime(detail.startTime) }} 至 {{ formatActivityTime(detail.endTime) }}</text>
+          </view>
+          <view class="meta-row">
+            <so-icon type="location" size="14" color="#8a94a6"></so-icon>
+            <text class="meta-text">{{ detail.location }}</text>
+          </view>
+          <view class="meta-row">
+            <so-icon type="staff" size="14" color="#8a94a6"></so-icon>
+            <text class="meta-text">{{ detail.publisher }} · {{ detail.organizer }} · 指导老师 {{ detail.guideName }}</text>
+          </view>
+          <view class="tag-row">
+            <view class="tag tag-primary">{{ detail.category }}</view>
+            <view class="tag tag-success">+{{ detail.points }} 积分</view>
+            <view v-if="detail.needSignin" class="tag tag-warning">需签到</view>
+            <view v-if="isManager && detail.signinCode" class="tag tag-danger">签到码 {{ detail.signinCode }}</view>
+            <text class="signup-count">{{ detail.signupCount }} 人已报名{{ detail.maxParticipants ? ' / 限 ' + detail.maxParticipants : '' }}</text>
+          </view>
+        </view>
+
+        <view class="main-card">
+          <view class="section-title">活动介绍</view>
+          <text class="content-text">{{ detail.content || detail.intro }}</text>
+          <view v-if="detail.images && detail.images.length > 1" class="gallery">
+            <image
+              v-for="(img, index) in detail.images.slice(1)"
+              :key="index"
+              class="gallery-image"
+              :src="imageUrl(img)"
+              mode="aspectFill"
+              @click="previewImage(index)"
+            ></image>
+          </view>
+        </view>
+
+        <!-- 评价 -->
+        <view class="main-card">
+          <view class="section-row">
+            <text class="section-title">活动评价</text>
+            <text class="avg-score" v-if="detail.averageScore">{{ detail.averageScore }} 分</text>
+          </view>
+          <view v-if="!evaluations.length" class="empty-text">还没有评价，签到后可发表评价</view>
+          <view v-for="item in evaluations" :key="item.id" class="eval-item">
+            <avatar-view :user="item.user" size="sm"></avatar-view>
+            <view class="eval-body">
+              <view class="eval-top">
+                <text class="eval-name">{{ item.user.name }}</text>
+                <rating-stars :model-value="item.score" readonly :size="14"></rating-stars>
+                <text class="eval-time">{{ relativeTime(item.createTime) }}</text>
+              </view>
+              <text class="eval-content">{{ item.content || '默认好评' }}</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="page-bottom-space"></view>
+      </view>
+
+      <view class="bottom-bar">
+        <view class="bottom-action" @click="toggleFavorite">
+          <so-icon :type="detail.favorited ? 'star-filled' : 'star'" size="20" :color="detail.favorited ? '#f59e0b' : '#5b6577'"></so-icon>
+          <text class="bottom-text">收藏</text>
+        </view>
+        <view class="bottom-action" @click="startChat">
+          <so-icon type="chatbubble" size="18" color="#5b6577"></so-icon>
+          <text class="bottom-text">咨询</text>
+        </view>
+        <view v-if="isManager" class="btn btn-ghost btn-sm manage-btn" @click="goManage">管理</view>
+        <view v-else-if="enrollmentStatus === 'checked_in'" class="btn btn-primary btn-sm manage-btn" @click="goEvaluate">
+          去评价
+        </view>
+        <view v-else-if="canSignin" class="btn btn-primary btn-sm manage-btn" @click="goSignin">去签到</view>
+        <view v-else-if="detail.enrolled" class="btn btn-plain btn-sm manage-btn" @click="cancelEnroll">取消报名</view>
+        <view v-else-if="detail.displayStatus === 'signup'" class="btn btn-primary btn-sm manage-btn" @click="goSignup">立即报名</view>
+        <view v-else-if="detail.displayStatus === 'ongoing'" class="btn btn-plain btn-sm manage-btn">报名已截止</view>
+        <view v-else class="btn btn-plain btn-sm manage-btn">已结束</view>
+      </view>
+    </template>
+  </view>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { get, post, del } from '@/utils/request'
+import { ACTIVITY_STATUS } from '@/common/config'
+import { formatDateTime, formatActivityTime, imageUrl, relativeTime } from '@/common/format'
+import { useActivityStore } from '@/stores/activity'
+import { useAuthStore } from '@/stores/auth'
+import { useMessageStore } from '@/stores/message'
+import { useUiStore } from '@/stores/ui'
+
+const activityStore = useActivityStore()
+const auth = useAuthStore()
+const message = useMessageStore()
+const ui = useUiStore()
+
+const id = ref(0)
+const detail = ref(null)
+const evaluations = ref([])
+const loading = ref(true)
+
+const statusMeta = computed(() => {
+  const key = detail.value ? detail.value.displayStatus : 'signup'
+  return ACTIVITY_STATUS[key] || ACTIVITY_STATUS.signup
+})
+const isManager = computed(() => auth.isTeacher || auth.isAdmin)
+const enrollmentStatus = computed(() => {
+  if (!detail.value || !detail.value.enrollment) return ''
+  return detail.value.enrollment.status
+})
+const canSignin = computed(() => {
+  if (!detail.value) return false
+  return (
+    detail.value.displayStatus === 'ongoing' &&
+    detail.value.needSignin &&
+    detail.value.enrollment &&
+    detail.value.enrollment.status === 'enrolled'
+  )
+})
+
+onLoad((options) => {
+  id.value = Number(options.id || 0)
+  load()
+})
+
+onShow(() => {
+  if (detail.value) load()
+})
+
+async function load() {
+  loading.value = true
+  try {
+    const data = await activityStore.fetchDetail(id.value)
+    detail.value = data
+    const list = await get('/api/activities/' + id.value + '/evaluations')
+    evaluations.value = list || []
+  } catch (e) {
+    ui.toast(e.message)
+  } finally {
+    loading.value = false
+  }
+}
+
+function goSignup() {
+  uni.navigateTo({ url: '/pages/activity/signup?id=' + id.value })
+}
+
+function goSignin() {
+  uni.navigateTo({ url: '/pages/activity/signin?id=' + id.value })
+}
+
+function goEvaluate() {
+  uni.navigateTo({ url: '/pages/activity/evaluate?id=' + id.value })
+}
+
+function goManage() {
+  uni.navigateTo({ url: '/pages/teacher/activity-manage?id=' + id.value })
+}
+
+async function toggleFavorite() {
+  try {
+    const res = await post('/api/activities/' + id.value + '/favorite')
+    detail.value.favorited = res.favorited
+    ui.toast(res.favorited ? '已收藏' : '已取消收藏')
+  } catch (e) {
+    ui.toast(e.message)
+  }
+}
+
+async function cancelEnroll() {
+  const ok = await ui.confirm('确定取消报名「' + detail.value.title + '」吗？')
+  if (!ok) return
+  try {
+    await del('/api/activities/' + id.value + '/enroll')
+    detail.value.enrolled = false
+    detail.value.enrollment = null
+    detail.value.signupCount = Math.max(0, (detail.value.signupCount || 1) - 1)
+    ui.toast('已取消报名')
+  } catch (e) {
+    ui.toast(e.message)
+  }
+}
+
+async function startChat() {
+  if (!detail.value || !detail.value.creator) return
+  if (detail.value.creator.id === auth.userId) {
+    ui.toast('这是你自己发布的活动')
+    return
+  }
+  try {
+    const conv = await message.openConversationWith(detail.value.creator.id)
+    uni.navigateTo({
+      url: '/pages/message/chat?id=' + conv.id + '&name=' + encodeURIComponent(detail.value.creator.name)
+    })
+  } catch (e) {
+    ui.toast(e.message)
+  }
+}
+
+function previewImage(index) {
+  const urls = detail.value.images.slice(1).map(imageUrl)
+  uni.previewImage({ urls, current: urls[index] })
+}
+</script>
+
+<style scoped>
+.page { min-height: 100vh; background-color: #f5f6fa; padding-bottom: 130rpx; }
+.loading-wrap { padding: 24rpx; }
+.cover-wrap { position: relative; height: 380rpx; }
+.cover { width: 100%; height: 380rpx; background-color: #eef1f7; }
+.status-badge {
+  position: absolute; left: 24rpx; bottom: -18rpx;
+  height: 48rpx; padding: 0 22rpx; border-radius: 24rpx;
+  font-size: 24rpx; line-height: 48rpx; box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, 0.12);
+}
+.status-badge.tag-success { background-color: #16a34a; color: #fff; }
+.status-badge.tag-primary { background-color: #3b6ef6; color: #fff; }
+.status-badge.tag-warning { background-color: #f59e0b; color: #fff; }
+.status-badge.tag-plain { background-color: #64748b; color: #fff; }
+.content { padding: 30rpx 24rpx 0; }
+.main-card { background-color: #fff; border-radius: 24rpx; padding: 28rpx; margin-bottom: 20rpx; box-shadow: 0 6rpx 20rpx rgba(31, 41, 55, 0.05); }
+.title { display: block; font-size: 38rpx; font-weight: 700; color: #1f2430; line-height: 1.4; }
+.meta-row { display: flex; flex-direction: row; align-items: center; margin-top: 14rpx; }
+.meta-text { margin-left: 8rpx; font-size: 24rpx; color: #8a94a6; }
+.tag-row { display: flex; flex-direction: row; align-items: center; margin-top: 18rpx; }
+.tag { margin-right: 12rpx; }
+.signup-count { margin-left: auto; font-size: 22rpx; color: #9aa3b2; }
+.section-title { font-size: 30rpx; font-weight: 700; color: #1f2430; }
+.section-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 6rpx; }
+.avg-score { font-size: 26rpx; color: #f59e0b; font-weight: 700; }
+.content-text { display: block; margin-top: 14rpx; font-size: 27rpx; color: #2b3341; line-height: 1.8; white-space: pre-wrap; }
+.gallery { display: flex; flex-wrap: wrap; margin-top: 18rpx; }
+.gallery-image { width: 31.5%; height: 180rpx; border-radius: 14rpx; margin: 0 2.75% 12rpx 0; background-color: #eef1f7; }
+.gallery-image:nth-child(3n) { margin-right: 0; }
+.empty-text { padding: 30rpx 0; text-align: center; color: #a6b0bf; font-size: 24rpx; }
+.eval-item { display: flex; flex-direction: row; padding: 18rpx 0; border-bottom: 1rpx solid #f6f8fb; }
+.eval-item:last-child { border-bottom: none; }
+.eval-body { flex: 1; min-width: 0; margin-left: 16rpx; }
+.eval-top { display: flex; flex-direction: row; align-items: center; }
+.eval-name { font-size: 25rpx; color: #3b6ef6; margin-right: 12rpx; }
+.eval-time { margin-left: auto; font-size: 21rpx; color: #b6bfcc; }
+.eval-content { display: block; margin-top: 6rpx; font-size: 25rpx; color: #5b6577; line-height: 1.6; }
+.bottom-bar {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  display: flex; flex-direction: row; align-items: center;
+  background-color: #fff; padding: 16rpx 28rpx calc(16rpx + env(safe-area-inset-bottom));
+  box-shadow: 0 -6rpx 20rpx rgba(31, 41, 55, 0.06);
+}
+.bottom-action { display: flex; flex-direction: row; align-items: center; margin-right: 34rpx; }
+.bottom-text { margin-left: 8rpx; font-size: 23rpx; color: #5b6577; }
+.manage-btn { margin-left: auto; width: 210rpx; }
+</style>

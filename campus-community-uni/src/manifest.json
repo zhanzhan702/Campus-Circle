@@ -1,0 +1,28 @@
+{
+  "name": "校园圈",
+  "appid": "",
+  "description": "校园信息与活动交互平台：动态社区、私信、活动报名签到评价、通知与后台管理",
+  "versionName": "1.0.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "app-plus": {
+    "usingComponents": true,
+    "nvueStyleCompiler": "uni-app",
+    "compilerVersion": 3
+  },
+  "quickapp": {},
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": false
+    },
+    "usingComponents": true
+  },
+  "h5": {
+    "title": "校园圈",
+    "router": {
+      "mode": "hash"
+    }
+  },
+  "vueVersion": "3"
+}

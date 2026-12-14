@@ -1,0 +1,48 @@
+/* uni-ui 组件依赖的全局 SCSS 变量（uni-app 会自动注入到各组件） */
+$uni-color-primary: #3b6ef6;
+$uni-color-success: #16a34a;
+$uni-color-warning: #f59e0b;
+$uni-color-error: #ef4444;
+
+$uni-text-color: #1f2430;
+$uni-text-color-inverse: #fff;
+$uni-text-color-grey: #9aa3b2;
+$uni-text-color-placeholder: #9aa3b2;
+$uni-text-color-disable: #c0c0c0;
+
+$uni-bg-color: #ffffff;
+$uni-bg-color-grey: #f5f6fa;
+$uni-bg-color-hover: #f1f1f1;
+$uni-bg-color-mask: rgba(0, 0, 0, 0.4);
+
+$uni-border-color: #eef1f7;
+
+$uni-font-size-sm: 24rpx;
+$uni-font-size-base: 28rpx;
+$uni-font-size-lg: 32rpx;
+
+$uni-img-size-sm: 40rpx;
+$uni-img-size-base: 52rpx;
+$uni-img-size-lg: 80rpx;
+
+$uni-border-radius-sm: 8rpx;
+$uni-border-radius-base: 12rpx;
+$uni-border-radius-lg: 20rpx;
+$uni-border-radius-circle: 50%;
+
+$uni-spacing-row-sm: 10rpx;
+$uni-spacing-row-base: 20rpx;
+$uni-spacing-row-lg: 30rpx;
+
+$uni-spacing-col-sm: 8rpx;
+$uni-spacing-col-base: 16rpx;
+$uni-spacing-col-lg: 24rpx;
+
+$uni-opacity-disabled: 0.3;
+
+$uni-color-title: #1f2430;
+$uni-font-size-title: 40rpx;
+$uni-color-subtitle: #5b6577;
+$uni-font-size-subtitle: 36rpx;
+$uni-color-paragraph: #5b6577;
+$uni-font-size-paragraph: 30rpx;

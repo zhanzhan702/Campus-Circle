@@ -1,0 +1,144 @@
+/**
+ * 活动 Store：列表、详情、报名/取消、签到、评价、收藏
+ */
+import { defineStore } from 'pinia'
+import { get, post, del } from '@/utils/request'
+
+export const useActivityStore = defineStore('activity', {
+  state: () => ({
+    list: [],
+    page: 0,
+    pageSize: 10,
+    total: 0,
+    hasMore: true,
+    loading: false,
+    loaded: false,
+    category: '',
+    status: '',
+    keyword: '',
+    detail: null,
+    detailId: 0,
+    myEnrollments: [],
+    myEvaluations: [],
+    myActivities: []
+  }),
+
+  getters: {
+    hasData: (state) => state.list.length > 0
+  },
+
+  actions: {
+    async fetch(options = {}) {
+      const { reset = false } = options
+      if (this.loading) return
+      this.loading = true
+      try {
+        const page = reset ? 1 : this.page + 1
+        const res = await get('/api/activities', {
+          page,
+          pageSize: this.pageSize,
+          category: this.category || undefined,
+          status: this.status || undefined,
+          keyword: this.keyword || undefined
+        })
+        const list = res.list || []
+        this.list = reset ? list : this.list.concat(list)
+        this.page = page
+        this.total = res.total || 0
+        this.hasMore = this.list.length < this.total
+        this.loaded = true
+      } catch (err) {
+        if (!reset) uni.showToast({ title: err.message, icon: 'none' })
+      } finally {
+        this.loading = false
+      }
+    },
+
+    async loadMore() {
+      if (!this.hasMore || this.loading) return
+      await this.fetch()
+    },
+
+    refresh() {
+      return this.fetch({ reset: true })
+    },
+
+    setFilter(patch) {
+      Object.assign(this, patch)
+      return this.fetch({ reset: true })
+    },
+
+    async fetchDetail(id) {
+      const detail = await get('/api/activities/' + id)
+      this.detail = detail
+      this.detailId = id
+      return detail
+    },
+
+    async enroll(id, remark) {
+      const res = await post('/api/activities/' + id + '/enroll', { remark })
+      if (this.detail && this.detail.id === id) {
+        this.detail.enrolled = true
+        this.detail.enrollment = res
+        this.detail.signupCount = (this.detail.signupCount || 0) + 1
+        this.detail.displayStatus = this.detail.displayStatus
+      }
+      return res
+    },
+
+    async cancel(id) {
+      await del('/api/activities/' + id + '/enroll')
+      if (this.detail && this.detail.id === id) {
+        this.detail.enrolled = false
+        this.detail.enrollment = null
+        this.detail.signupCount = Math.max(0, (this.detail.signupCount || 1) - 1)
+      }
+    },
+
+    async checkin(id, code) {
+      return post('/api/activities/' + id + '/checkin', { code })
+    },
+
+    async evaluate(id, payload) {
+      return post('/api/activities/' + id + '/evaluate', payload)
+    },
+
+    async toggleFavorite(id) {
+      const res = await post('/api/activities/' + id + '/favorite')
+      if (this.detail && this.detail.id === id) this.detail.favorited = res.favorited
+      const item = this.list.find((a) => a.id === id)
+      if (item) item.favorited = res.favorited
+      return res
+    },
+
+    async fetchParticipants(id) {
+      return get('/api/activities/' + id + '/participants')
+    },
+
+    async fetchStatistics(id) {
+      return get('/api/activities/' + id + '/statistics')
+    },
+
+    async publish(payload) {
+      return post('/api/activities', payload)
+    },
+
+    async fetchMyEnrollments() {
+      const list = await get('/api/my/enrollments')
+      this.myEnrollments = list || []
+      return this.myEnrollments
+    },
+
+    async fetchMyEvaluations() {
+      const list = await get('/api/my/evaluations')
+      this.myEvaluations = list || []
+      return this.myEvaluations
+    },
+
+    async fetchMyActivities() {
+      const list = await get('/api/activities', { mine: 1, page: 1, pageSize: 50 })
+      this.myActivities = list.list || []
+      return this.myActivities
+    }
+  }
+})
