@@ -1,0 +1,52 @@
+# ===================== 依赖与构建产物 =====================
+node_modules/
+dist/
+unpackage/
+.npm-cache/
+target/
+*.class
+*.jar
+logs/
+*.log
+
+# ===================== 编辑器 / 系统 =====================
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# ===================== 本地环境 =====================
+*.local
+.env
+.env.*
+
+# ===================== 课程提交包与临时打包目录 =====================
+/期末项目提交_*.zip
+/_deliver/课程大作业上交（傅展鹏 3242508217）/
+
+# ===================== 归档与开发期临时产物 =====================
+/_archive_旧排序项目/
+/_logs/
+/_shots_debug/
+/_shots_defense/
+/_shots_ui/
+/_probe*.py
+/_video/frames/
+/_video/check/
+/_video/seg_*.mp4
+/_video/list_*.txt
+
+# 前端截图：只保留报告用图（_shots/final），其余调试截图忽略
+/campus-community-uni/_shots/*
+!/campus-community-uni/_shots/final/
+
+# 后端参考实现（Express 旧版）与本地日志不进入版本库
+/campus-server/_express-old/
+/campus-server/logs/
+
+# 报告/视频生成与验证过程中的临时脚本、日志
+/_probe2/_*.py
+/_probe2/_*.mjs
+/_probe2/logs/
+/_probe2/_unzip_test/
+/_probe2/build_report_template.py
