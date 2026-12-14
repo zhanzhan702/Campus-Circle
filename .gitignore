@@ -8,6 +8,9 @@ target/
 *.jar
 logs/
 *.log
+__pycache__/
+*.pyc
+*.pyo
 
 # ===================== 编辑器 / 系统 =====================
 .idea/
@@ -47,6 +50,7 @@ Thumbs.db
 # 报告/视频生成与验证过程中的临时脚本、日志
 /_probe2/_*.py
 /_probe2/_*.mjs
+!/_probe2/_makezip.py
 /_probe2/logs/
 /_probe2/_unzip_test/
 /_probe2/build_report_template.py
