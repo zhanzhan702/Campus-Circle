@@ -1,0 +1,36 @@
+﻿===============================================================
+ 校园圈后端最终运行状态（纯净种子数据）
+ 时间：2026-12-04 17:25:36
+===============================================================
+
+【进程信息】
+PID: 27492   启动时间: 12/04/2026 17:25:09
+命令行: "C:\Users\LENOVO\.jdks\ms-17.0.17\bin\java.exe" -Dfile.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Dsun.stderr.encoding=UTF-8 -jar target\campus-server.jar
+监听: :::3100 (OwningProcess=27492)
+Jar: D:\Code\vite\期末项目考核\campus-server\target\campus-server.jar  size=58.4 MB
+
+【数据库】
+库名: campus_community   表数量: 12 （12 张核心表）
+种子数据: users=23, posts=36, comments=127, likes=922, favorites=5, activities=16, enrollments=279, evaluations=5, conversations=4, messages=13, notifications=32, announcements=4
+
+【种子账号】
+学生  20240101 / 123456  林晓雨（另有 20240102–20240121 共 20 名学生，密码均 123456）
+教师  teacher  / 123456  陈思远
+管理员 admin    / 123456  管理员
+
+【接口冒烟】
+POST /api/auth/login        三人登录: student=林晓雨 / teacher=陈思远 / admin=管理员
+GET  /api/posts             total=36，本页=10，首条作者=林晓雨
+GET  /api/activities        total=16，进行中=1，已结束=4
+GET  /api/home              banners=3 notices=1 activities=4 hotPosts=3 stats=通知2/私信2
+GET  /api/messages/conversations  4 个会话，未读合计=2，未读总数接口=2
+GET  /api/notifications      total=8，未读数=2
+GET  /api/my/enrollments     4 条
+GET  /api/my/favorites       5 条收藏
+GET  /api/admin/statistics   users=23 posts=36 activities=16 pendingPosts=0
+GET  /uploads/cover-01.jpg   200|image/jpeg
+
+【启动命令】
+cd "D:\Code\vite\期末项目考核\campus-server"
+java -Dfile.encoding=UTF-8 -jar target\campus-server.jar
+

@@ -1,0 +1,241 @@
+# 校园圈（校园信息与活动交互平台）后端接口契约
+
+> 本文件是前端（uni-app 工程 `campus-community-uni`）与后端（Spring Boot 工程 `campus-server`）之间的接口契约，
+> 后端实现必须严格按本文件返回；前端也已按本文件开发，**字段名不可更改**。
+
+## 0. 通用约定
+
+- 基础地址：`http://localhost:3100`，所有接口以 `/api` 开头
+- 鉴权：请求头 `Authorization: Bearer <jwt>`（登录/注册接口除外）
+- 成功响应：`HTTP 200`，body 直接返回数据（对象或数组），不额外包一层
+- 失败响应：HTTP 4xx/5xx，body 为 `{ "code": 401, "message": "错误提示" }`
+- 时间格式：`yyyy-MM-dd HH:mm:ss` 字符串
+- 图片地址：以 `/uploads/` 开头的相对路径，前端拼上 `http://localhost:3100`
+- 分页响应：`{ "list": [...], "total": 36, "page": 1, "pageSize": 10 }`
+
+## 1. 用户与鉴权 `/api/auth`
+
+| 方法 | 路径 | 说明 | 请求体/参数 | 响应 |
+| --- | --- | --- | --- | --- |
+| POST | `/api/auth/login` | 登录 | `{account, password}` | `{token, user}` |
+| POST | `/api/auth/register` | 注册（学生/教师） | `{account, name, password, role, college, className}` | `{token, user}` |
+| GET | `/api/auth/me` | 当前用户 | - | `user` |
+| PUT | `/api/auth/profile` | 修改资料 | `{name, bio, college, className, avatarColor}` | `user` |
+
+`user` 字段：`{id, account, name, role, college, className, bio, avatarColor, points, status}`，
+`role` 取 `student/teacher/admin`。
+
+## 2. 动态 `/api/posts`
+
+| 方法 | 路径 | 说明 | 参数 |
+| --- | --- | --- | --- |
+| GET | `/api/posts` | 动态列表 | `page,pageSize,topic,keyword,type,sort(latest/hot),userId,status` |
+| GET | `/api/posts/{id}` | 动态详情（浏览 +1） | - |
+| POST | `/api/posts` | 发布动态（学生默认待审核） | `{content, images:[], topic, type}` |
+| POST | `/api/posts/{id}/like` | 点赞/取消 | - → `{liked, likeCount}` |
+| POST | `/api/posts/{id}/favorite` | 收藏/取消 | - → `{favorited, favoriteCount}` |
+| GET | `/api/posts/{id}/comments` | 评论列表 | - |
+| POST | `/api/posts/{id}/comments` | 发表评论/回复 | `{content, parentId}` |
+| POST | `/api/comments/{id}/like` | 评论点赞/取消 | - → `{liked, likeCount}` |
+| GET | `/api/topics` | 话题列表（聚合） | - → `[{name, postCount}]` |
+
+`post` 字段：
+```json
+{
+  "id": 1, "content": "今天在图书馆……", "images": ["/uploads/post-02.jpg"],
+  "topic": "学习打卡", "type": "normal", "status": "approved",
+  "likeCount": 18, "commentCount": 3, "favoriteCount": 2, "viewCount": 320,
+  "createTime": "2026-12-04 09:12:00", "liked": false, "favorited": false,
+  "isMine": false,
+  "user": {"id": 2, "name": "张浩然", "avatarColor": "#2f6fed", "college": "计算机与大数据学院", "className": "计算机科学与技术2401"}
+}
+```
+`type` 取 `normal/help/lost`；`status` 取 `pending/approved/rejected/hidden`。
+列表默认只返回 `status=approved` 的动态（`/api/posts?status=pending` 只有管理员可用）。
+
+`comment` 字段：`{id, content, likeCount, liked, isMine, parentId, replyTo:{id,name}|null, createTime, user:{id,name,avatarColor}}`。
+
+## 3. 活动 `/api/activities`
+
+| 方法 | 路径 | 说明 | 参数 |
+| --- | --- | --- | --- |
+| GET | `/api/activities` | 活动列表 | `page,pageSize,category,status,keyword,mine` |
+| GET | `/api/activities/{id}` | 活动详情 | - |
+| POST | `/api/activities` | 发布活动（教师/管理员） | `{title, cover, content, category, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, signinCode}` |
+| POST | `/api/activities/{id}/enroll` | 报名 | `{remark}` |
+| DELETE | `/api/activities/{id}/enroll` | 取消报名 | - |
+| POST | `/api/activities/{id}/checkin` | 签到 | `{code}` |
+| GET | `/api/activities/{id}/participants` | 报名名单（教师/管理员） | - |
+| GET | `/api/activities/{id}/statistics` | 签到统计（教师/管理员） | - |
+| POST | `/api/activities/{id}/evaluate` | 评价（仅已签到学生） | `{score, content}` |
+| GET | `/api/activities/{id}/evaluations` | 评价列表 | - |
+
+`activity` 字段：
+```json
+{
+  "id": 1, "title": "迎新志愿者招募", "cover": "/uploads/cover-01.jpg",
+  "intro": "一句话简介", "content": "详情正文", "category": "志愿服务",
+  "location": "校本部南门", "publisher": "共青团闽江学院委员会", "organizer": "青年志愿者协会",
+  "guideName": "陈思远", "level": "school",
+  "startTime": "2026-12-06 08:00:00", "endTime": "2026-12-06 17:00:00",
+  "signupDeadline": "2026-12-05 20:00:00", "maxParticipants": 60,
+  "points": 15, "needSignin": true, "signinCode": "202601", "status": "published",
+  "viewCount": 120, "signupCount": 20, "images": ["/uploads/cover-01.jpg"],
+  "displayStatus": "signup", "enrolled": false, "favorited": false,
+  "enrollment": null, "creator": {"id": 21, "name": "陈思远"}
+}
+```
+`displayStatus` 取 `signup`（报名中）/ `ongoing`（进行中）/ `finished`（已结束）/ `closed`（报名截止）。
+列表项可省略 `content/images/enrollment`。
+
+报名记录 `enrollment`：`{id, activityId, status, remark, signinTime, createTime}`，状态 `enrolled/cancelled/checked_in`。
+报名表单一律走 `POST /enroll`，成功后生成通知；签到成功后按活动 `points` 给用户加积分并写通知。
+
+## 4. 私信 `/api/messages`
+
+| 方法 | 路径 | 说明 | 参数 |
+| --- | --- | --- | --- |
+| GET | `/api/messages/conversations` | 会话列表 | - → `[{id, otherUser, lastMessage, lastTime, unread}]` |
+| GET | `/api/messages/conversations/{id}/messages` | 消息列表（进入即已读） | `page,pageSize` |
+| POST | `/api/messages/conversations/{id}/messages` | 发送消息 | `{content, type, extra}` |
+| POST | `/api/messages/conversations/with/{userId}` | 打开/创建与某人的会话 | - → `{id}` |
+| GET | `/api/messages/unread-count` | 私信未读总数 | - → `{count}` |
+
+消息 `message`：`{id, conversationId, fromUserId, toUserId, content, type, extra, isRead, createTime, isMine}`；
+`type` 取 `text/image/activity`，`extra` 为图片地址或活动 id。
+
+## 5. 通知 `/api/notifications`
+
+| 方法 | 路径 | 说明 | 参数 |
+| --- | --- | --- | --- |
+| GET | `/api/notifications` | 通知列表 | `page,pageSize,type` |
+| GET | `/api/notifications/unread-count` | 未读数 | - → `{count}` |
+| POST | `/api/notifications/{id}/read` | 标记已读 | - |
+| POST | `/api/notifications/read-all` | 全部已读 | - |
+
+通知 `notification`：`{id, type, title, content, refType, refId, isRead, createTime}`；
+`type` 取 `system/activity/social/admin`，`refType` 取 `post/activity/announcement`。
+
+## 6. 公告 `/api/announcements`
+
+| 方法 | 路径 | 说明 | 参数 |
+| --- | --- | --- | --- |
+| GET | `/api/announcements` | 公告列表（`banner=1` 取轮播） | `page,pageSize,status,banner` |
+| POST | `/api/announcements` | 发布公告（教师/管理员） | `{title, content, image, type}` |
+| PUT | `/api/announcements/{id}` | 修改 | 同上 |
+| DELETE | `/api/announcements/{id}` | 删除 | - |
+
+公告 `announcement`：`{id, title, content, image, type, status, createTime}`；`type` 取 `notice/banner`。
+
+## 7. 管理员 `/api/admin`
+
+| 方法 | 路径 | 说明 | 参数 |
+| --- | --- | --- | --- |
+| GET | `/api/admin/posts` | 待审核/违规动态 | `page,pageSize,status` |
+| POST | `/api/admin/posts/{id}/review` | 审核 | `{action, reason}`，action `approve/reject/hide` |
+| GET | `/api/admin/users` | 用户列表 | `page,pageSize,keyword` |
+| POST | `/api/admin/users/{id}/status` | 启用/禁用 | `{status}` 1/0 |
+| POST | `/api/admin/notifications` | 发系统通知 | `{title, content, target, role, userId}`，target `all/role/user` |
+| GET | `/api/admin/statistics` | 数据概览 | - → `{users, posts, activities, pendingPosts}` |
+
+## 8. 我的 `/api/my` 与首页 `/api/home`
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/my/posts` | 我的动态（含审核状态） |
+| GET | `/api/my/enrollments` | 我的报名（含活动摘要） |
+| GET | `/api/my/favorites` | 我的收藏（动态 + 活动） |
+| GET | `/api/my/evaluations` | 我的评价 |
+| GET | `/api/my/overview` | 我的概览 `{posts, enrollments, favorites, notifications, unreadMessages, points}` |
+| GET | `/api/home` | 首页聚合 `{banners, notices, activities, hotPosts, stats:{notifications, messages}}` |
+
+## 9. 文件上传 `/api/upload`
+
+`POST /api/upload`，`multipart/form-data` 字段名 `file`，返回 `{url: "/uploads/xxx.jpg"}`；
+限制图片类型（jpg/png/webp/gif），单文件 ≤ 5MB。
+
+## 10. 数据库（12 张核心表）
+
+`users`、`posts`、`comments`、`likes`、`favorites`、`activities`、`enrollments`、`evaluations`、
+`conversations`、`messages`、`notifications`、`announcements`。
+
+## 11. 种子账号（三端演示）
+
+| 角色 | 账号 | 密码 | 说明 |
+| --- | --- | --- | --- |
+| 学生 | `20240101` | `123456` | 林晓雨，有动态/报名/收藏/私信/通知 |
+| 教师 | `teacher` | `123456` | 陈思远，可发布活动、看报名名单与签到统计 |
+| 管理员 | `admin` | `123456` | 可审核内容、管理通知与用户 |
+
+---
+
+## 12. 实现补充约定（前端联调时新增/细化，向后兼容）
+
+> 以下内容为后端实现时补全的细节，均已在 `campus-server` 中实现并通过验收脚本
+> `scripts/verify.ps1` 实测；未在此列出的接口/字段仍以本文档前 11 节为准。
+
+### 12.1 新增接口
+
+| 方法 | 路径 | 说明 | 响应 |
+| --- | --- | --- | --- |
+| GET | `/api/users/{id}` | 用户公开资料 | `{id, account, name, role, college, className, bio, avatarColor, points, postCount}` |
+| POST | `/api/activities/{id}/favorite` | 活动收藏/取消 | `{favorited, favoriteCount}` |
+
+### 12.2 `/api/my/*` 返回结构
+
+| 接口 | 返回 |
+| --- | --- |
+| GET `/api/my/posts` | 分页对象 `{list, total, page, pageSize}`（含审核状态，字段同 post） |
+| GET `/api/my/enrollments` | 数组：`[{id, activityId, activityTitle, cover, startTime, endTime, location, points, enrollStatus:"enrolled"|"checked_in", displayStatus, needSignin, evaluated, createTime}]` |
+| GET `/api/my/favorites` | 数组：`[{id, targetType:"post"|"activity", post:完整post|null, activity:活动列表项|null, createTime}]` |
+| GET `/api/my/evaluations` | 数组：`[{id, activityId, activityTitle, score, content, createTime}]` |
+| GET `/api/my/overview` | `{posts, enrollments, favorites, notifications, unreadMessages, points, pendingPosts}`（`pendingPosts` 仅管理员有意义，其他角色返回 0） |
+
+### 12.3 活动接口细化
+
+- 活动列表项必须字段：`id, title, cover, intro, category, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, displayStatus, signupCount, status, creatorId`。
+- 活动详情在上表基础上额外包含：`content, images, publisher, organizer, guideName, level, signinCode, viewCount, enrolled, favorited, enrollment, creator:{id,name}, averageScore`。
+  - 其中 `signinCode` 仅当请求者为**活动创建教师或管理员**时返回，其他角色（学生）返回 `null`（避免学生自行签到，现场由教师公布）。
+- 列表 `status` 查询参数含义是**展示状态**：`signup`（报名中）/ `ongoing`（进行中）/ `finished`（已结束）/ `closed`（报名截止），按开始/结束/报名截止时间实时计算；`mine=1` 返回当前教师/管理员发布的活动。
+- `GET /api/activities/{id}/participants`（教师/管理员）返回数组：
+  `[{id, user:{id,name,avatarColor,college,className}, remark, status, signinTime, createTime}]`。
+- `GET /api/activities/{id}/statistics`（教师/管理员）返回：
+  `{signupCount, checkedInCount, notCheckedCount, rate, pointsTotal}`（`rate` 为签到率百分比整数）。
+- 评价规则：仅 `enrollment.status=checked_in` 的学生可评价；每人每活动仅一次；`score` 取 1–5；活动详情 `averageScore` 为评价平均分（无评价为 `null`）。
+
+### 12.4 私信 / 通知细化
+
+- 会话 `otherUser`：`{id, name, avatarColor}`；`GET /api/messages/conversations/{id}/messages` 返回分页对象
+  `{list, total, page, pageSize}`，消息字段：`{id, conversationId, fromUserId, toUserId, content, type, extra, isRead, createTime, isMine}`。
+- 进入消息列表接口即把当前用户在该会话的未读消息置为已读，并清零会话 `unread`。
+- 通知字段：`{id, type, title, content, refType, refId, isRead, createTime}`；`type` 取 `system/activity/social/admin`。
+
+### 12.5 首页 `/api/home` 细化
+
+```json
+{
+  "banners": [{"id": 1, "title": "校园活动汇", "image": "/uploads/banner-1.jpg", "activityId": 1, "activity_id": 1}],
+  "notices": [{"id": 4, "title": "关于……的通知", "content": "……", "createTime": "2026-12-03 10:00:00"}],
+  "activities": [ 活动列表项，最多 4 个 ],
+  "hotPosts": [ 动态，3 条 ],
+  "stats": {"notifications": 2, "messages": 2}
+}
+```
+
+### 12.6 管理员接口细化
+
+- `POST /api/admin/posts/{id}/review`：body `{action:"approve"|"reject"|"hide", reason}`；
+  `approve` 后 `status=approved`，`reject→rejected`、`hide→hidden`，并给作者写 `type=admin` 通知（`refType=post, refId=动态id`）。
+- `POST /api/admin/notifications`：body `{title, content, target:"all"|"role"|"user", role, userId}`，
+  给目标用户批量写入 `type=system` 通知，返回 `{count, success}`。
+- `GET /api/admin/statistics`：`{users, posts, activities, pendingPosts}`（真实统计）。
+
+### 12.7 其他约定
+
+- 学生发布动态 `status=pending`；教师/管理员发布直接 `approved`。列表默认仅 `approved`，
+  `/api/posts?status=pending` 仅管理员生效，`/api/my/posts` 返回本人全部状态。
+- 种子账号：学生 `20240101/123456`（林晓雨，另有 20 名学生 20240102–20240121）、教师 `teacher/123456`（陈思远）、管理员 `admin/123456`。
+- 技术栈：Spring Boot 4.1.2 / Java 17 / Spring Data JPA（`ddl-auto=update`）/ Spring Security + JWT(HS256, 7 天) / MySQL 8 / Lombok / H2（测试）。
+- 启动：`java -jar target/campus-server.jar`（或 `mvn spring-boot:run`），端口 **3100**；
+  上传目录为工程根目录 `uploads/`，通过 `/uploads/**` 静态访问；`/api/upload` 仅接收 jpg/png/webp/gif 且 ≤5MB。
+

@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:campus_test;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+app:
+  upload-dir: ${java.io.tmpdir}/campus-server-test-uploads
+  jwt:
+    secret: campus-community-unit-test-secret-key-2026-0123456789
+    expire-days: 7
+  seed:
+    enabled: false
+
+logging:
+  level:
+    root: WARN
+    com.campus: INFO

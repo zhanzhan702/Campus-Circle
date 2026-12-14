@@ -1,0 +1,88 @@
+﻿===============================================================
+ 校园圈后端验收（Spring Boot 4.1.2 / Java 17 / MySQL 8 / 端口 3100）
+ 时间：2026-12-04 17:23:06
+===============================================================
+
+【1. 登录鉴权】
+[PASS] 学生 20240101 林晓雨登录成功  => role=student, name=林晓雨
+[PASS] 教师 teacher 陈思远登录成功  => role=teacher, name=陈思远
+[PASS] 管理员 admin 登录成功  => role=admin, name=管理员
+[PASS] 错误密码返回 401  => HTTP 401, body={"code":401,"message":"账号或密码错误"}
+[PASS] 未登录访问 /api/auth/me 返回 401  => HTTP 401
+[PASS] /api/auth/me 返回完整资料  => points=130, college=计算机与大数据学院
+
+【2. 学生端读取接口】
+[PASS] GET /api/home 聚合正常  => banners=3, notices=1, activities=4, hotPosts=3, stats=通知2/私信2
+[PASS] /api/home 轮播图使用 /uploads/banner-*.jpg  => 第一张=/uploads/banner-3.jpg
+[PASS] GET /api/posts 分页列表  => total=36, 本页=10
+[PASS] /api/posts 列表项字段完整  => id=1, images=1, user=林晓雨
+[PASS] GET /api/topics 返回 10 个话题  => 校园日常、美食推荐、学习打卡、摄影日常、社团招新、校园活动、求职实习、考研上岸、运动打卡、失物招领
+[PASS] GET /api/activities 列表  => total=16
+[PASS] 活动列表项字段完整（含 displayStatus/signupCount）  => title=社团招新嘉年华, displayStatus=ongoing, signupCount=20
+[PASS] 活动列表包含进行中活动  => 社团招新嘉年华
+[PASS] GET /api/messages/conversations 返回 4 个会话  => 刘思远(1)、陈俊杰(1)、李梓涵(0)、张浩然(0)
+[PASS] 种子私信未读合计 2 条  => 未读合计=2
+[PASS] GET /api/messages/unread-count  => count=2
+[PASS] GET /api/notifications 返回 8 条演示通知  => total=8, 本页=8
+[PASS] GET /api/notifications/unread-count = 2  => count=2
+
+【3. 我的 / 用户资料】
+[PASS] GET /api/my/overview 字段完整  => posts=2, enrollments=4, favorites=5, points=130, unreadMessages=2
+[PASS] GET /api/my/enrollments 返回 4 条报名（含活动摘要）  => count=4
+[PASS] 我的报名字段完整（activityTitle/displayStatus/evaluated）  => 第一条=春季校园植树劳动实践 / enrolled / evaluated=False
+[PASS] 已结束活动已评价标记 evaluated=true  => 图书馆整理志愿服务
+[PASS] GET /api/my/favorites 返回收藏数组  => count=5, targetType=activity
+[PASS] GET /api/my/evaluations 返回我的评价  => count=1, 第一条=图书馆整理志愿服务 / 5 分
+[PASS] GET /api/users/{id} 公开资料  => name=陈思远, postCount=0
+
+【4. 学生发动态 -> 待审核 -> 管理员审核 -> 广场可见】
+[PASS] 学生发布动态成功且 status=pending  => id=37, status=pending
+[PASS] 管理员 /api/admin/posts 能看到待审核动态  => pending total=1
+[PASS] 管理员审核通过 approve  => status=approved
+[PASS] 审核通过后动态出现在 /api/posts  => total=37
+[PASS] 审核通过后作者收到 type=admin 通知（未读 +1）  => 未读通知 2 -> 3
+[PASS] 最新通知 type=admin 且关联该动态  => type=admin, title=动态审核通过
+
+【5. 活动报名 -> 签到（signinCode）-> 评价】
+[PASS] 找到可报名的签到活动  => 活动：情绪管理与压力调节工作坊（id=5）
+[PASS] 活动详情包含 signinCode 与报名状态  => signinCode=202605, points=12, displayStatus=signup
+[PASS] 报名成功  => enrollmentId=280, status=enrolled
+[PASS] 重复报名返回 400  => HTTP 400, msg=你已报名该活动，请勿重复报名
+[PASS] 错误签到码返回 400  => HTTP 400, msg=签到码错误，请向活动负责人确认
+[PASS] 使用 4/6 位 signinCode 签到成功  => status=checked_in, 获得积分=12
+[PASS] 签到后按活动 points 加积分  => 积分 130 -> 142（+12）
+[PASS] 已签到学生评价成功  => score=5
+[PASS] 重复评价返回 400  => HTTP 400, msg=你已评价过该活动
+[PASS] 评价列表展示评价内容  => count=1
+[PASS] 活动详情展示 enrolled / enrollment / averageScore  => enrolled=True, averageScore=5
+[PASS] 教师查看报名名单包含签到学生  => 名单人数=15，林晓雨状态=checked_in
+[PASS] 名单项字段完整（user/remark/signinTime）  => signinTime=2026-12-04 17:23:07
+[PASS] 教师查看签到统计真实统计  => signupCount=15, checkedInCount=4, rate=27%, pointsTotal=48
+
+【6. 私信：发送后对方未读 +1】
+[PASS] 找到与张浩然的会话  => conversationId=1, 原未读=0
+[PASS] 学生发送私信成功（isMine=true）  => messageId=14, content=验收私信-172307
+[PASS] 对方会话未读 +1  => 张浩然未读 0 -> 1
+[PASS] 对方私信未读总数 = 1  => count=1
+[PASS] 进入消息列表后未读清零  => 读取消息 5 条后未读=0
+
+【7. 图片上传与 /uploads 静态访问】
+[PASS] POST /api/upload 返回 /uploads/ 地址  => url=/uploads/ed242fbc4b2745c3bbd2587370947eca.jpg
+[PASS] 上传文件可通过 /uploads/** 静态访问  => HTTP 200|image/jpeg
+[PASS] 预置图片 /uploads/cover-01.jpg 可访问  => HTTP 200|37980
+[PASS] 未登录上传返回 401  => HTTP 401
+
+【8. 管理员统计、公告、CORS】
+[PASS] GET /api/admin/statistics 真实统计  => users=23, posts=37, activities=16, pendingPosts=0
+[PASS] GET /api/admin/users 用户列表  => total=23
+[PASS] GET /api/announcements 返回 4 条公告  => total=4
+[PASS] banner=1 只返回 3 条轮播  => total=3
+[PASS] CORS 允许所有来源  => Access-Control-Allow-Origin: *
+
+===============================================================
+ 验收结果：PASS 60 项，FAIL 0 项
+===============================================================
+
+种子账号：学生 20240101/123456（林晓雨）、教师 teacher/123456（陈思远）、管理员 admin/123456
+数据库：campus_community（12 张表）
+详细响应报文：scripts/verify-output/*.json

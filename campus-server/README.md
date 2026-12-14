@@ -1,0 +1,126 @@
+# 校园圈 · 后端服务（Spring Boot 4.1.2）
+
+> 为 uni-app 前端 `campus-community-uni` 提供 REST API 与静态图片访问。
+> 项目总览、报告、演示视频与答辩材料见上级目录 [README.md](../README.md)。
+
+## 一、技术栈
+
+| 项 | 版本 / 说明 |
+| --- | --- |
+| Spring Boot | **4.1.2**（Spring Framework 7.0.10、Spring Security 7.1.2、Hibernate 7.4） |
+| Java | **17** |
+| 构建 | Maven 3.9（本机 `D:\maven-3.9.15\apache-maven-3.9.15\bin\mvn.cmd`） |
+| 持久层 | Spring Data JPA（`ddl-auto=update` 自动建表）+ MySQL 8 |
+| 鉴权 | Spring Security + JWT（HS256，有效期 7 天），BCrypt 密码 |
+| 其他 | Lombok、Bean Validation、H2（仅测试） |
+| 端口 | **3100** |
+
+## 二、目录结构
+
+```
+campus-server/
+├── pom.xml
+├── API.md                        # 接口契约（含实现补充约定）
+├── README.md                     # 本文件
+├── uploads/                      # 静态图片（32 张种子图片 + 运行时上传）
+├── scripts/
+│   ├── verify.ps1                # 端到端验收脚本（60 项断言）
+│   ├── verify-report.txt         # 最近一次验收报告（60/60 通过）
+│   ├── final-state.txt           # 运行状态与种子数据快照
+│   ├── make-covers.py            # 活动封面/轮播图生成脚本
+│   └── verify-output/*.json      # 验收时的真实响应报文
+└── src/
+    ├── main/java/com/campus/
+    │   ├── CampusApplication.java
+    │   ├── common/               # ApiException、全局异常、分页/时间工具
+    │   ├── config/               # /uploads/** 静态资源映射、CORS
+    │   ├── security/             # JwtUtil、JwtAuthFilter、SecurityConfig、LoginUser
+    │   ├── entity/               # 12 个 JPA 实体
+    │   ├── repository/           # 12 个 Spring Data 仓库
+    │   ├── dto/                  # 统一 JSON 映射 + 请求 DTO（校验注解）
+    │   ├── service/              # 业务逻辑（12 个 Service）+ seed/（种子数据初始化）
+    │   └── controller/           # 11 个 REST 控制器
+    ├── main/resources/application.yml
+    └── test/                     # JwtUtil 单测 6 个 + MockMvc/H2 集成测试 5 个
+```
+
+## 三、数据库
+
+- 地址：`127.0.0.1:3306`，用户 `root`，密码 `fuzhanpeng602`（可用环境变量 **`DB_PASSWORD`** 覆盖）
+- 库名：`campus_community`（JDBC URL 带 `createDatabaseIfNotExist=true`，首次启动自动创建）
+- 12 张表：`users`、`posts`、`comments`、`likes`、`favorites`、`activities`、`enrollments`、
+  `evaluations`、`conversations`、`messages`、`notifications`、`announcements`
+- 表字段、表关系与种子数据规模见上级目录 [_deliver/数据库说明.md](../_deliver/数据库说明.md)
+
+种子数据（首次启动自动写入，已存在用户则跳过）：
+
+| 数据 | 数量 |
+| --- | --- |
+| 用户 | 23（20 学生 + 1 教师 + 1 管理员 + 1 演示用户） |
+| 动态 / 评论 / 点赞 | 36 / 127 / 922 |
+| 活动 / 报名 / 评价 | 16 / 279 / 5 |
+| 会话 / 消息 / 通知 / 公告 | 4 / 13 / 32 / 4 |
+| 图片 | 32 张（`uploads/`） |
+
+## 四、启动
+
+```powershell
+cd "D:\Code\vite\期末项目考核\campus-server"
+
+# 1) 测试（11 个用例：JwtUtil 6 个 + MockMvc/H2 集成 5 个）
+& "D:\maven-3.9.15\apache-maven-3.9.15\bin\mvn.cmd" -q -DskipTests=false test
+
+# 2) 打包
+& "D:\maven-3.9.15\apache-maven-3.9.15\bin\mvn.cmd" -q -DskipTests package
+
+# 3) 启动（必须在工程根目录，uploads 按 ${user.dir}/uploads 绝对路径解析）
+java -Dfile.encoding=UTF-8 -jar target\campus-server.jar
+
+# 或开发模式
+& "D:\maven-3.9.15\apache-maven-3.9.15\bin\mvn.cmd" spring-boot:run
+```
+
+启动后监听 **http://localhost:3100**；首次启动自动建库建表并写入演示数据（约 5–10 秒）。
+
+## 五、种子账号（密码均为 `123456`）
+
+| 角色 | 账号 | 姓名 |
+| --- | --- | --- |
+| 学生 | `20240101` | 林晓雨（另有 `20240102`–`20240121` 20 名学生） |
+| 教师 | `teacher` | 陈思远 |
+| 管理员 | `admin` | 管理员 |
+
+## 六、接口
+
+完整接口契约见 [API.md](API.md)，共 11 个控制器、51 个路由，主要分组：
+
+`/api/auth`、`/api/users`、`/api/posts`、`/api/topics`、`/api/activities`、`/api/messages`、
+`/api/notifications`、`/api/announcements`、`/api/admin`、`/api/my`、`/api/home`、`/api/upload`。
+
+约定：
+
+- 成功响应直接返回数据对象；分页返回 `{ list, total, page, pageSize }`；
+- 失败统一返回 `{ code, message }`（401 未登录/令牌失效、403 无权限、400 参数或业务校验失败、404 资源不存在）；
+- 除登录/注册与 `/uploads/**` 外，所有 `/api/**` 需要 `Authorization: Bearer <jwt>`；
+- 学生访问 `/api/admin/**` 返回 403；被禁用账号登录返回 403。
+
+## 七、验收脚本
+
+```powershell
+# 后端已启动后执行
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1
+```
+
+覆盖 60 项断言：三账号登录 / 401、首页聚合、动态分页与发帖审核闭环、活动列表与筛选、
+报名→签到（signinCode）→评价→积分、私信未读 +1、通知已读、图片上传与 `/uploads/**` 静态访问、
+管理员统计、CORS 等。最近一次结果：**PASS 60 / FAIL 0**（见 `scripts/verify-report.txt`）。
+
+另执行 `mvn test`：**11 / 11 通过**（JUnit 5 + MockMvc + H2）。
+
+## 八、常见问题
+
+1. **启动报数据库连接失败**：确认 MySQL 8 已启动；密码不同则设置 `$env:DB_PASSWORD="你的密码"`。
+2. **图片 404**：`uploads/` 需与 jar 启动目录同级（在 `campus-server/` 下执行 `java -jar target\campus-server.jar`）。
+3. **想重置数据**：停后端 → `DROP DATABASE campus_community;` → 重启后端，自动重建并重新播种。
+4. **端口 3100 被占用**：改 `src/main/resources/application.yml` 的 `server.port`，同时修改前端 `config.js` 的 `BASE_URL`。
+5. **Boot 4 配置差异**：使用 `spring-boot-starter-webmvc`、Security 7 的 `SecurityFilterChain`、Boot 4 测试注解包。

@@ -1,0 +1,49 @@
+server:
+  port: 3100
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: campus-server
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/campus_community?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: root
+    password: ${DB_PASSWORD:fuzhanpeng602}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 20000
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  web:
+    resources:
+      add-mappings: true
+
+app:
+  upload-dir: ${user.dir}/uploads
+  jwt:
+    secret: campus-community-jwt-secret-key-2026-change-me-in-production
+    expire-days: 7
+  seed:
+    enabled: true
+
+logging:
+  level:
+    root: INFO
+    com.campus: INFO
+    org.hibernate.SQL: WARN
