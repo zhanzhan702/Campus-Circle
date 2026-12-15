@@ -48,6 +48,11 @@ public class ActivityController {
         return activityService.create(request);
     }
 
+    @DeleteMapping("/{id}")
+    public Map<String, Object> delete(@PathVariable Long id) {
+        return activityService.delete(id);
+    }
+
     @PostMapping("/{id}/enroll")
     public Map<String, Object> enroll(@PathVariable Long id,
                                       @RequestBody(required = false) Requests.Enroll request) {

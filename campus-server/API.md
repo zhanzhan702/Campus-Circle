@@ -63,6 +63,7 @@
 | GET | `/api/activities/{id}` | 活动详情 | - |
 | POST | `/api/activities` | 发布活动（教师/管理员） | `{title, cover, content, category, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, signinCode}` |
 | POST | `/api/activities/{id}/enroll` | 报名 | `{remark}` |
+| DELETE | `/api/activities/{id}` | 删除活动（创建教师/管理员；报名未截止且未结束） | - → `{success, id, notified}` |
 | DELETE | `/api/activities/{id}/enroll` | 取消报名 | - |
 | POST | `/api/activities/{id}/checkin` | 签到 | `{code}` |
 | GET | `/api/activities/{id}/participants` | 报名名单（教师/管理员） | - |
@@ -90,6 +91,8 @@
 
 报名记录 `enrollment`：`{id, activityId, status, remark, signinTime, createTime}`，状态 `enrolled/cancelled/checked_in`。
 报名表单一律走 `POST /enroll`，成功后生成通知；签到成功后按活动 `points` 给用户加积分并写通知。
+
+**删除活动规则**：`DELETE /api/activities/{id}` 仅活动创建教师或管理员可调用；`status=closed`、已过 `signupDeadline` 或已过 `endTime` 时返回 400（报名已截止 / 活动已结束，无法删除）；否则级联删除该活动的报名、评价、收藏以及 `ref_type=activity, ref_id=id` 的旧通知，并为未取消报名的学生各写一条「活动已取消」通知（`type=activity, refType=activity, refId=null`），返回 `{success:true, id, notified}`。
 
 ## 4. 私信 `/api/messages`
 
@@ -196,6 +199,7 @@
 - 活动列表项必须字段：`id, title, cover, intro, category, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, displayStatus, signupCount, status, creatorId`。
 - 活动详情在上表基础上额外包含：`content, images, publisher, organizer, guideName, level, signinCode, viewCount, enrolled, favorited, enrollment, creator:{id,name}, averageScore`。
   - 其中 `signinCode` 仅当请求者为**活动创建教师或管理员**时返回，其他角色（学生）返回 `null`（避免学生自行签到，现场由教师公布）。
+- 删除活动规则见第 3 节：仅创建教师或管理员、报名未截止且活动未结束可删；级联清理报名/评价/收藏/旧通知，并通知已报名学生。
 - 列表 `status` 查询参数含义是**展示状态**：`signup`（报名中）/ `ongoing`（进行中）/ `finished`（已结束）/ `closed`（报名截止），按开始/结束/报名截止时间实时计算；`mine=1` 返回当前教师/管理员发布的活动。
 - `GET /api/activities/{id}/participants`（教师/管理员）返回数组：
   `[{id, user:{id,name,avatarColor,college,className}, remark, status, signinTime, createTime}]`。

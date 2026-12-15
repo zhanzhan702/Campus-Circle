@@ -95,6 +95,19 @@ export const useActivityStore = defineStore('activity', {
       }
     },
 
+    async removeActivity(id) {
+      const res = await del('/api/activities/' + id)
+      // 同步清理本地缓存，避免列表/我的报名/收藏残留已删除活动
+      this.list = this.list.filter((a) => a.id !== id)
+      this.myActivities = this.myActivities.filter((a) => a.id !== id)
+      this.myEnrollments = this.myEnrollments.filter((e) => e.activityId !== id)
+      if (this.detail && this.detail.id === id) {
+        this.detail = null
+        this.detailId = 0
+      }
+      return res
+    },
+
     async checkin(id, code) {
       return post('/api/activities/' + id + '/checkin', { code })
     },

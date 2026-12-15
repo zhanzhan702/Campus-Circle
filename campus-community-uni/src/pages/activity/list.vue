@@ -112,6 +112,8 @@ onLoad(() => {
 
 onShow(() => {
   if (!check()) return
+  // 返回列表时刷新：活动可能已被教师删除，报名人数也可能变化
+  if (activity.loaded) activity.refresh()
 })
 
 onPullDownRefresh(async () => {

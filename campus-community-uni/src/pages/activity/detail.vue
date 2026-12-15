@@ -81,15 +81,20 @@
           <so-icon type="chatbubble" size="18" color="#5b6577"></so-icon>
           <text class="bottom-text">咨询</text>
         </view>
-        <view v-if="isManager" class="btn btn-ghost btn-sm manage-btn" @click="goManage">管理</view>
-        <view v-else-if="enrollmentStatus === 'checked_in'" class="btn btn-primary btn-sm manage-btn" @click="goEvaluate">
-          去评价
+        <view v-if="isManager" class="manager-actions">
+          <view v-if="canDeleteActivity" class="btn btn-danger btn-sm delete-btn" @click="removeActivity">删除</view>
+          <view class="btn btn-ghost btn-sm manage-btn" @click="goManage">管理</view>
         </view>
-        <view v-else-if="canSignin" class="btn btn-primary btn-sm manage-btn" @click="goSignin">去签到</view>
-        <view v-else-if="detail.enrolled" class="btn btn-plain btn-sm manage-btn" @click="cancelEnroll">取消报名</view>
-        <view v-else-if="detail.displayStatus === 'signup'" class="btn btn-primary btn-sm manage-btn" @click="goSignup">立即报名</view>
-        <view v-else-if="detail.displayStatus === 'ongoing'" class="btn btn-plain btn-sm manage-btn">报名已截止</view>
-        <view v-else class="btn btn-plain btn-sm manage-btn">已结束</view>
+        <template v-else>
+          <view v-if="enrollmentStatus === 'checked_in'" class="btn btn-primary btn-sm manage-btn" @click="goEvaluate">
+            去评价
+          </view>
+          <view v-else-if="canSignin" class="btn btn-primary btn-sm manage-btn" @click="goSignin">去签到</view>
+          <view v-else-if="detail.enrolled" class="btn btn-plain btn-sm manage-btn" @click="cancelEnroll">取消报名</view>
+          <view v-else-if="detail.displayStatus === 'signup'" class="btn btn-primary btn-sm manage-btn" @click="goSignup">立即报名</view>
+          <view v-else-if="detail.displayStatus === 'ongoing'" class="btn btn-plain btn-sm manage-btn">报名已截止</view>
+          <view v-else class="btn btn-plain btn-sm manage-btn">已结束</view>
+        </template>
       </view>
     </template>
   </view>
@@ -125,6 +130,24 @@ const enrollmentStatus = computed(() => {
   if (!detail.value || !detail.value.enrollment) return ''
   return detail.value.enrollment.status
 })
+function parseTime(value) {
+  if (!value) return 0
+  const t = new Date(String(value).replace(' ', 'T')).getTime()
+  return Number.isFinite(t) ? t : 0
+}
+
+// 仅活动创建教师/管理员可删除；报名未截止且活动未结束时允许删除
+const canDeleteActivity = computed(() => {
+  const d = detail.value
+  if (!d || !isManager.value) return false
+  if (!auth.isAdmin && !(d.creator && d.creator.id === auth.userId)) return false
+  if (d.status === 'closed') return false
+  const now = Date.now()
+  if (d.signupDeadline && now > parseTime(d.signupDeadline)) return false
+  if (d.endTime && now > parseTime(d.endTime)) return false
+  return true
+})
+
 const canSignin = computed(() => {
   if (!detail.value) return false
   return (
@@ -153,6 +176,14 @@ async function load() {
     evaluations.value = list || []
   } catch (e) {
     ui.toast(e.message)
+    // 活动已被删除：提示后返回上一页，避免停留在空白页面
+    if (e.message && e.message.indexOf('不存在') >= 0) {
+      setTimeout(() => {
+        const pages = getCurrentPages()
+        if (pages.length > 1) uni.navigateBack()
+        else uni.switchTab({ url: '/pages/activity/list' })
+      }, 700)
+    }
   } finally {
     loading.value = false
   }
@@ -172,6 +203,31 @@ function goEvaluate() {
 
 function goManage() {
   uni.navigateTo({ url: '/pages/teacher/activity-manage?id=' + id.value })
+}
+
+function removeActivity() {
+  if (!canDeleteActivity.value) return
+  const act = detail.value
+  uni.showModal({
+    title: '删除活动',
+    content: '确定删除「' + act.title + '」？删除后已报名学生将收到活动取消通知，报名、收藏、评价记录一并清除，且不可恢复。',
+    confirmText: '删除',
+    confirmColor: '#ef4444',
+    success: async (res) => {
+      if (!res.confirm) return
+      try {
+        const result = await activityStore.removeActivity(id.value)
+        ui.toast('活动已删除' + (result && result.notified ? '，已通知 ' + result.notified + ' 位报名学生' : ''))
+        setTimeout(() => {
+          const pages = getCurrentPages()
+          if (pages.length > 1) uni.navigateBack()
+          else uni.switchTab({ url: '/pages/activity/list' })
+        }, 700)
+      } catch (e) {
+        ui.toast(e.message)
+      }
+    }
+  })
 }
 
 async function toggleFavorite() {
@@ -266,4 +322,7 @@ function previewImage(index) {
 .bottom-action { display: flex; flex-direction: row; align-items: center; margin-right: 34rpx; }
 .bottom-text { margin-left: 8rpx; font-size: 23rpx; color: #5b6577; }
 .manage-btn { margin-left: auto; width: 210rpx; }
+.manager-actions { margin-left: auto; display: flex; flex-direction: row; align-items: center; }
+.manager-actions .manage-btn { margin-left: 12rpx; width: 150rpx; }
+.delete-btn { width: 130rpx; }
 </style>

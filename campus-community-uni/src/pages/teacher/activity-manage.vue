@@ -3,7 +3,10 @@
     <view class="content">
       <view class="section-row">
         <text class="section-title">我发布的活动</text>
-        <text class="refresh" @click="loadActivities">刷新</text>
+        <view class="head-actions">
+          <text class="refresh" @click="loadActivities">刷新</text>
+          <text v-if="selected && canDelete" class="delete-link" @click="removeActivity">删除活动</text>
+        </view>
       </view>
 
       <skeleton-list v-if="loading" :rows="2"></skeleton-list>
@@ -37,6 +40,9 @@
             </view>
             <text v-if="selectedDetail && selectedDetail.signinCode" class="code-tip">
               现场签到码：{{ selectedDetail.signinCode }}（仅活动创建教师与管理员可见，用于现场公布）
+            </text>
+            <text v-if="selectedDetail && !canDelete" class="code-tip muted-tip">
+              报名已截止或活动已结束，不可删除
             </text>
             <view class="tab-bar">
               <view class="tab-item" :class="{ active: tab === 'list' }" @click="switchTab('list')">报名名单</view>
@@ -86,7 +92,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { get } from '@/utils/request'
 import { useActivityStore } from '@/stores/activity'
@@ -104,6 +110,23 @@ const tab = ref('list')
 const loading = ref(true)
 let targetId = 0
 
+function parseTime(value) {
+  if (!value) return 0
+  const t = new Date(String(value).replace(' ', 'T')).getTime()
+  return Number.isFinite(t) ? t : 0
+}
+
+// 与后端规则一致：报名未截止且活动未结束才允许删除
+const canDelete = computed(() => {
+  const d = selectedDetail.value
+  if (!selected.value || !d) return false
+  if (d.status === 'closed') return false
+  const now = Date.now()
+  if (d.signupDeadline && now > parseTime(d.signupDeadline)) return false
+  if (d.endTime && now > parseTime(d.endTime)) return false
+  return true
+})
+
 onLoad((options) => {
   targetId = Number(options.id || 0)
 })
@@ -117,15 +140,24 @@ async function loadActivities() {
   try {
     await activityStore.fetchMyActivities()
     activities.value = activityStore.myActivities || []
-    if (!selected.value && activities.value.length) {
-      const target = activities.value.find((item) => item.id === targetId) || activities.value[0]
-      selectActivity(target)
-    } else if (selected.value) {
+    if (selected.value) {
       const refreshed = activities.value.find((item) => item.id === selected.value.id)
       if (refreshed) {
         selected.value = refreshed
         loadDetail(refreshed.id)
+        loadParticipants(refreshed.id)
+        loadStatistics(refreshed.id)
+        return
       }
+      // 选中的活动已不存在（被删除）
+      selected.value = null
+      selectedDetail.value = null
+      participants.value = []
+      stats.value = {}
+    }
+    if (activities.value.length) {
+      const target = activities.value.find((item) => item.id === targetId) || activities.value[0]
+      selectActivity(target)
     }
   } catch (e) {
     ui.toast(e.message)
@@ -168,6 +200,32 @@ function switchTab(value) {
   tab.value = value
 }
 
+function removeActivity() {
+  if (!selected.value || !canDelete.value) return
+  const act = selected.value
+  uni.showModal({
+    title: '删除活动',
+    content: '确定删除「' + act.title + '」？删除后已报名学生将收到活动取消通知，报名、收藏、评价记录一并清除，且不可恢复。',
+    confirmText: '删除',
+    confirmColor: '#ef4444',
+    success: async (res) => {
+      if (!res.confirm) return
+      try {
+        const result = await activityStore.removeActivity(act.id)
+        ui.toast('活动已删除' + (result && result.notified ? '，已通知 ' + result.notified + ' 位报名学生' : ''))
+        selected.value = null
+        selectedDetail.value = null
+        participants.value = []
+        stats.value = {}
+        targetId = 0
+        await loadActivities()
+      } catch (e) {
+        ui.toast(e.message)
+      }
+    }
+  })
+}
+
 function goPublish() {
   uni.navigateTo({ url: '/pages/teacher/activity-edit' })
 }
@@ -179,6 +237,9 @@ function goPublish() {
 .section-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 16rpx; }
 .section-title { font-size: 30rpx; font-weight: 700; color: #1f2430; }
 .refresh { font-size: 23rpx; color: #3b6ef6; }
+.head-actions { display: flex; flex-direction: row; align-items: center; }
+.delete-link { margin-left: 24rpx; font-size: 23rpx; color: #ef4444; font-weight: 500; }
+.muted-tip { color: #9aa3b2; }
 .activity-scroll { width: 100%; white-space: nowrap; margin-bottom: 18rpx; }
 .activity-row { display: inline-flex; flex-direction: row; }
 .activity-chip { display: inline-flex; flex-direction: column; width: 260rpx; flex-shrink: 0; padding: 16rpx 20rpx; margin-right: 14rpx; border-radius: 18rpx; background-color: #fff; border: 2rpx solid transparent; box-sizing: border-box; }

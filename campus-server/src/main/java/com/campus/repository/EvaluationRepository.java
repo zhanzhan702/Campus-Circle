@@ -12,6 +12,8 @@ public interface EvaluationRepository extends JpaRepository<Evaluation, Long> {
 
     List<Evaluation> findByActivityIdOrderByCreateTimeDesc(Long activityId);
 
+    void deleteByActivityId(Long activityId);
+
     List<Evaluation> findByUserIdOrderByCreateTimeDesc(Long userId);
 
     long countByUserId(Long userId);

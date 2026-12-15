@@ -12,6 +12,8 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
     List<Enrollment> findByActivityIdOrderByCreateTimeAsc(Long activityId);
 
+    List<Enrollment> findByActivityId(Long activityId);
+
     List<Enrollment> findByUserIdOrderByCreateTimeDesc(Long userId);
 
     long countByActivityIdAndStatusNot(Long activityId, String status);

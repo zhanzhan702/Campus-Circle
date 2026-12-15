@@ -19,6 +19,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -259,6 +260,120 @@ class CampusApiIntegrationTest {
                         .header("Authorization", "Bearer " + studentToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.averageScore").value(5.0));
+    }
+
+    // ------------------------------------------------------------------ 删除活动（报名未截止）
+
+    @Test
+    void teacherCanDeleteActivityBeforeSignupDeadlineAndCascadeIsCleaned() throws Exception {
+        String teacherToken = login("teacher", "123456");
+        String studentToken = login("20240101", "123456");
+        String adminToken = login("admin", "123456");
+        String title = "集成测试待删除活动-" + System.currentTimeMillis();
+        LocalDateTime start = LocalDateTime.now().plusDays(3).withHour(9).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime end = start.plusHours(2);
+        LocalDateTime deadline = LocalDateTime.now().plusDays(2);
+        String createJson = String.format("{\"title\":\"%s\",\"cover\":\"/uploads/cover-01.jpg\","
+                        + "\"intro\":\"删除测试\",\"content\":\"删除测试\",\"category\":\"志愿服务\","
+                        + "\"location\":\"测试地点\",\"startTime\":\"%s\",\"endTime\":\"%s\","
+                        + "\"signupDeadline\":\"%s\",\"maxParticipants\":10,\"points\":5,"
+                        + "\"needSignin\":true,\"signinCode\":\"6666\"}",
+                title, TIME.format(start), TIME.format(end), TIME.format(deadline));
+        MvcResult created = mockMvc.perform(post("/api/activities")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson))
+                .andExpect(status().isOk())
+                .andReturn();
+        long activityId = ((Number) JsonPath.read(body(created), "$.id")).longValue();
+
+        // 学生报名 + 收藏
+        mockMvc.perform(post("/api/activities/" + activityId + "/enroll")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"remark\":\"报名后将被取消\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/activities/" + activityId + "/favorite")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.favorited").value(true));
+
+        // 学生不能删除
+        mockMvc.perform(delete("/api/activities/" + activityId)
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isForbidden());
+
+        // 教师删除成功（报名未截止）
+        mockMvc.perform(delete("/api/activities/" + activityId)
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.notified").value(1));
+
+        // 详情 404
+        mockMvc.perform(get("/api/activities/" + activityId)
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isNotFound());
+
+        // 我的报名、我的收藏不再包含该活动
+        MvcResult enrollments = mockMvc.perform(get("/api/my/enrollments")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(body(enrollments)).doesNotContain(title);
+        MvcResult favorites = mockMvc.perform(get("/api/my/favorites")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(body(favorites)).doesNotContain(title);
+
+        // 学生收到「活动已取消」通知
+        MvcResult notifications = mockMvc.perform(get("/api/notifications")
+                        .param("pageSize", "100")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(body(notifications)).contains("活动已取消").contains(title);
+
+        // 管理员可以删除任意教师发布的活动（报名未截止）
+        String title2 = title + "-管理员删除";
+        MvcResult created2 = mockMvc.perform(post("/api/activities")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson.replace(title, title2)))
+                .andExpect(status().isOk()).andReturn();
+        long activityId2 = ((Number) JsonPath.read(body(created2), "$.id")).longValue();
+        mockMvc.perform(delete("/api/activities/" + activityId2)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void deletingActivityAfterDeadlineShouldBeRejected() throws Exception {
+        String teacherToken = login("teacher", "123456");
+        String title = "集成测试已截止活动-" + System.currentTimeMillis();
+        LocalDateTime start = LocalDateTime.now().plusDays(2).withHour(9).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime end = start.plusHours(2);
+        LocalDateTime deadline = LocalDateTime.now().minusHours(1);
+        String createJson = String.format("{\"title\":\"%s\",\"cover\":\"/uploads/cover-01.jpg\","
+                        + "\"intro\":\"已截止\",\"content\":\"已截止\",\"category\":\"志愿服务\","
+                        + "\"location\":\"测试地点\",\"startTime\":\"%s\",\"endTime\":\"%s\","
+                        + "\"signupDeadline\":\"%s\",\"maxParticipants\":10,\"points\":5,"
+                        + "\"needSignin\":false}",
+                title, TIME.format(start), TIME.format(end), TIME.format(deadline));
+        MvcResult created = mockMvc.perform(post("/api/activities")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson))
+                .andExpect(status().isOk()).andReturn();
+        long activityId = ((Number) JsonPath.read(body(created), "$.id")).longValue();
+
+        mockMvc.perform(delete("/api/activities/" + activityId)
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("报名已截止，无法删除该活动"));
+
+        // 删除不存在的活动返回 404
+        mockMvc.perform(delete("/api/activities/99999999")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isNotFound());
     }
 
     // ------------------------------------------------------------------ 辅助

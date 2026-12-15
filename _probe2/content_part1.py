@@ -36,8 +36,8 @@ def build(doc):
           ['角色', '典型场景', '可执行操作', '前端体现'],
           [
               ['学生', '刷校园动态、参与讨论、报名活动、向同学或老师私信咨询', '发动态、评论、点赞、收藏、私信、报名/取消报名、签到、评价', '5 个 Tab + 社区/活动页面'],
-              ['教师', '发布社团活动与讲座，跟踪报名与签到情况', '学生全部操作 + 发布活动、报名名单、签到统计、发布通知/公告', '我的页面出现「教师功能」菜单'],
-              ['管理员', '维护社区秩序与平台通知', '学生全部操作 + 内容审核、通知管理、用户管理', '我的页面出现「管理员功能」菜单'],
+              ['教师', '发布社团活动与讲座，跟踪报名与签到情况', '学生全部操作 + 发布活动、报名名单、签到统计、删除未截止活动、发布通知/公告', '我的页面出现「教师功能」菜单'],
+              ['管理员', '维护社区秩序与平台通知', '学生全部操作 + 内容审核、通知管理、用户管理、删除活动', '我的页面出现「管理员功能」菜单'],
           ],
           widths=[2.0, 5.6, 6.0, 3.2],
           title='表 1-1 用户角色与权限',
@@ -56,7 +56,7 @@ def build(doc):
               ['FR-04', '私信与通知', '一对一私信、消息列表、未读红点、系统通知、通知详情跳转', '消息中心、私信聊天、系统通知'],
               ['FR-05', '活动报名', '活动列表与详情、报名表单、取消报名、我的报名', '活动列表、活动详情、报名、我的报名'],
               ['FR-06', '签到与评价', '4 位签到码签到、签到积分、已签到学生评分与文字评价', '签到、评价、活动详情'],
-              ['FR-07', '教师端', '发布活动、报名名单、签到统计', '发布活动、活动管理'],
+              ['FR-07', '教师端', '发布活动、报名名单、签到统计、删除报名未截止的活动（级联清理并通知报名学生）', '发布活动、活动管理'],
               ['FR-08', '管理员端', '内容审核（通过/驳回/隐藏并通知作者）、通知与公告管理、用户管理', '内容审核、通知管理、用户管理'],
           ],
           widths=[1.6, 3.2, 8.6, 3.4],
@@ -96,7 +96,7 @@ def build(doc):
          '前端运行在 Node.js 24 环境，使用 uni-app 3.0（Vue 3 编译器）+ Vue 3.4.21 + Vite 5.2.8 + Pinia 2.1.7，'
          'H5 开发服务器监听 5181 端口；后端使用 Java 17 + Spring Boot 4.1.2 + Spring Data JPA + Spring Security + MySQL 8，'
          '监听 3100 端口，数据库为 campus_community（12 张表）。'
-         '验收标准共 18 项，覆盖学生、教师、管理员三种角色的核心操作与多端构建，要求在 H5 端逐项通过且控制台无未处理异常。')
+         '验收标准共 19 项，覆盖学生、教师、管理员三种角色的核心操作（含删除报名未截止活动）与多端构建，要求在 H5 端逐项通过且控制台无未处理异常。')
 
     # ======================== 二 WEB前端总体设计 ========================
     h1(doc, '二 WEB前端总体设计')
@@ -140,7 +140,7 @@ def build(doc):
               ['/api/auth', 'POST /login、POST /register、GET /me、PUT /profile', '登录、注册、当前用户与资料修改'],
               ['/api/posts', 'GET /posts、GET /posts/{id}、POST /posts、POST like/favorite、GET/POST comments', '动态列表、详情、发布、点赞收藏、评论'],
               ['/api/topics', 'GET /topics', '话题聚合（按话题统计动态数量）'],
-              ['/api/activities', 'GET /activities、GET /activities/{id}、POST /enroll、DELETE /enroll、POST /checkin、POST /evaluate', '活动列表、详情、报名与取消、签到、评价'],
+              ['/api/activities', 'GET /activities、GET /activities/{id}、POST /activities、DELETE /activities/{id}、POST /enroll、DELETE /enroll、POST /checkin、POST /evaluate', '活动列表、详情、发布、删除（报名未截止）、报名与取消、签到、评价'],
               ['/api/messages', 'GET /conversations、GET/POST /conversations/{id}/messages、GET unread-count', '私信会话与消息、未读数'],
               ['/api/notifications', 'GET /notifications、POST /{id}/read、POST read-all、GET unread-count', '系统通知与已读状态'],
               ['/api/announcements', 'GET /announcements、POST、PUT、DELETE', '公告与首页轮播'],
@@ -190,7 +190,7 @@ def build(doc):
               ['pages/activity/evaluate', '活动评价', '登录后（已签到）', '星级评分与文字评价'],
               ['pages/message/chat', '私信聊天', '登录后', '文字消息、活动卡片分享、6 秒轮询新消息'],
               ['pages/teacher/activity-edit', '发布活动', '教师/管理员', '活动表单：分类、时间、名额、积分、签到码、封面、介绍'],
-              ['pages/teacher/activity-manage', '活动管理', '教师/管理员', '我发布的活动、报名名单、签到统计'],
+              ['pages/teacher/activity-manage', '活动管理', '教师/管理员', '我发布的活动、报名名单、签到统计、删除未截止活动'],
               ['pages/admin/review', '内容审核', '管理员', '待审核/已通过/已隐藏/未通过四个 Tab 与审核操作'],
               ['pages/admin/notices', '通知管理', '管理员', '发布公告与首页轮播、发送系统通知'],
               ['pages/admin/users', '用户管理', '管理员', '用户搜索、启用/禁用账号'],

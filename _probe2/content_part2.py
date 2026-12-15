@@ -11,7 +11,7 @@ def build(doc):
     para(doc,
          '本章按「配置文件—页面—子组件—状态管理—接口与异常—动态交互」的顺序说明实现细节。'
          '前端工程共 55 个源文件、约 6800 行代码（含注释与样式），其中 27 个页面、13 个子组件、5 个 Pinia Store；'
-         '后端工程 63 个 Java 文件、约 4700 行代码，包含 12 个实体与仓库、12 个 Service、11 个 Controller 以及 11 个单元/集成测试。')
+         '后端工程 63 个 Java 文件、约 4700 行代码，包含 12 个实体与仓库、12 个 Service、11 个 Controller 以及 13 个单元/集成测试。')
 
     # ================= 3.1 配置文件 =================
     h2(doc, '3.1 主要配置文件及说明')
@@ -333,7 +333,10 @@ async function loadOverview() {
          '活动管理页会显示该活动的签到码（仅活动创建教师与管理员可见），方便老师现场公布；'
          '学生端查询活动详情时后端不返回签到码，避免学生自行签到。'
          '活动管理页横向展示我发布的活动，选中后展示该活动的报名名单（学生姓名、班级、备注、签到状态），'
-         '并可切换到签到统计（报名人数、已签到、未签到、签到率、总积分），方便教师现场核对。')
+         '并可切换到签到统计（报名人数、已签到、未签到、签到率、总积分），方便教师现场核对。'
+         '对于报名未截止且尚未结束的活动，活动创建教师（或管理员）可在管理页或详情页删除：删除前二次确认，'
+         '后端校验创建者与报名截止时间后级联清理该活动的报名、评价、收藏与旧通知，并给已报名学生发送「活动已取消」通知；'
+         '报名已截止或活动已结束的活动不显示删除入口，接口也会返回 400。')
     code_block(doc, '''
 async function submit() {
   const payload = {
@@ -482,7 +485,7 @@ const layoutCount = computed(() => {
           [
               ['auth', 'token / user（含 role、points、avatarColor）', 'restore、login、register、fetchMe、updateProfile、logout', '全部页面（登录守卫、请求令牌）'],
               ['feed', '动态列表、分页、话题、排序、话题列表', 'fetch、loadMore、refresh、setTopic、fetchTopics、toggleLike、toggleFavorite', '首页、话题页、我的动态、收藏'],
-              ['activity', '活动列表、筛选条件、当前详情、我的报名/评价', 'fetch、fetchDetail、enroll、cancel、checkin、evaluate、fetchParticipants、fetchStatistics', '活动列表、详情、报名签到评价、教师管理'],
+              ['activity', '活动列表、筛选条件、当前详情、我的报名/评价', 'fetch、fetchDetail、enroll、cancel、removeActivity、checkin、evaluate、fetchParticipants、fetchStatistics', '活动列表、详情、报名签到评价、教师管理'],
               ['message', '私信会话、通知列表、两类未读数', 'refreshUnread、fetchConversations、fetchNotifications、markRead、sendMessage', '消息中心、私信、通知、我的'],
               ['ui', '未读徽标、全局提示', 'setUnread、applyBadge、toast、confirm', '全部页面（tabBar 红点、提示）'],
           ],
@@ -557,7 +560,7 @@ export function request(options = {}) {
               ['报名/签到/评价', 'POST enroll、DELETE enroll、POST checkin、POST evaluate', 'activity'],
               ['消息中心/私信/通知', 'GET conversations、GET/POST messages、GET notifications、POST read', 'message'],
               ['我的', 'GET /api/my/overview、GET /api/my/posts|enrollments|favorites|evaluations', 'auth、activity'],
-              ['教师端', 'POST /api/activities、GET /api/activities?mine=1、GET participants/statistics', 'activity'],
+              ['教师端', 'POST /api/activities、DELETE /api/activities/{id}、GET /api/activities?mine=1、GET participants/statistics', 'activity'],
               ['管理员端', 'GET /api/admin/posts、POST review、GET /api/admin/users、POST status、POST announcements', '—（页面直接调用）'],
           ],
           widths=[3.0, 9.6, 3.4],

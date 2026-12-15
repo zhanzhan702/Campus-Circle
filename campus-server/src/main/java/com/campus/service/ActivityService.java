@@ -15,6 +15,7 @@ import com.campus.repository.ActivityRepository;
 import com.campus.repository.EnrollmentRepository;
 import com.campus.repository.EvaluationRepository;
 import com.campus.repository.FavoriteRepository;
+import com.campus.repository.NotificationRepository;
 import com.campus.repository.UserRepository;
 import com.campus.security.LoginUser;
 import org.springframework.data.domain.Page;
@@ -43,6 +44,7 @@ public class ActivityService {
     private final EvaluationRepository evaluationRepository;
     private final FavoriteRepository favoriteRepository;
     private final UserRepository userRepository;
+    private final NotificationRepository notificationRepository;
     private final NotificationService notificationService;
 
     public ActivityService(ActivityRepository activityRepository,
@@ -50,12 +52,14 @@ public class ActivityService {
                            EvaluationRepository evaluationRepository,
                            FavoriteRepository favoriteRepository,
                            UserRepository userRepository,
+                           NotificationRepository notificationRepository,
                            NotificationService notificationService) {
         this.activityRepository = activityRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.evaluationRepository = evaluationRepository;
         this.favoriteRepository = favoriteRepository;
         this.userRepository = userRepository;
+        this.notificationRepository = notificationRepository;
         this.notificationService = notificationService;
     }
 
@@ -183,6 +187,53 @@ public class ActivityService {
         activity.setCreateTime(LocalDateTime.now());
         activityRepository.save(activity);
         return detail(activity.getId());
+    }
+
+    // ------------------------------------------------------------------ 删除活动
+
+    /**
+     * 删除活动：仅活动创建教师（或管理员）可删除，且要求报名尚未截止、活动尚未结束。
+     * 级联清理：报名、评价、收藏、指向该活动的旧通知；并给已报名学生发送「活动已取消」通知。
+     */
+    @Transactional
+    public Map<String, Object> delete(Long id) {
+        LoginUser loginUser = CurrentUser.requireTeacherOrAdmin();
+        Activity activity = getActivity(id);
+        if (!"admin".equals(loginUser.role())
+                && (activity.getCreatorId() == null || !activity.getCreatorId().equals(loginUser.id()))) {
+            throw new ApiException(403, "只能删除自己发布的活动");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if ("closed".equals(activity.getStatus())) {
+            throw new ApiException(400, "报名已截止，无法删除该活动");
+        }
+        if (activity.getSignupDeadline() != null && now.isAfter(activity.getSignupDeadline())) {
+            throw new ApiException(400, "报名已截止，无法删除该活动");
+        }
+        if (activity.getEndTime() != null && now.isAfter(activity.getEndTime())) {
+            throw new ApiException(400, "活动已结束，无法删除该活动");
+        }
+
+        List<Enrollment> enrollments = enrollmentRepository.findByActivityId(id);
+        List<Long> notifyUserIds = enrollments.stream()
+                .filter(e -> !"cancelled".equals(e.getStatus()))
+                .map(Enrollment::getUserId)
+                .distinct()
+                .toList();
+
+        evaluationRepository.deleteByActivityId(id);
+        enrollmentRepository.deleteAll(enrollments);
+        favoriteRepository.deleteByTargetTypeAndTargetId("activity", id);
+        notificationRepository.deleteByRefTypeAndRefId("activity", id);
+        activityRepository.delete(activity);
+
+        String title = activity.getTitle();
+        for (Long userId : notifyUserIds) {
+            notificationService.create(userId, "activity", "活动已取消",
+                    "你报名的活动「" + title + "」已被发布教师取消，报名已自动失效，相关收藏与评价记录也已清除。给你带来不便，敬请谅解。",
+                    "activity", null);
+        }
+        return Results.of("success", true, "id", id, "notified", notifyUserIds.size());
     }
 
     // ------------------------------------------------------------------ 报名 / 取消

@@ -67,7 +67,7 @@ campus-server/
 ```powershell
 cd "D:\Code\vite\期末项目考核\campus-server"
 
-# 1) 测试（11 个用例：JwtUtil 6 个 + MockMvc/H2 集成 5 个）
+# 1) 测试（13 个用例：JwtUtil 6 个 + MockMvc/H2 集成 7 个）
 & "D:\maven-3.9.15\apache-maven-3.9.15\bin\mvn.cmd" -q -DskipTests=false test
 
 # 2) 打包
@@ -92,7 +92,7 @@ java -Dfile.encoding=UTF-8 -jar target\campus-server.jar
 
 ## 六、接口
 
-完整接口契约见 [API.md](API.md)，共 11 个控制器、51 个路由，主要分组：
+完整接口契约见 [API.md](API.md)，共 11 个控制器、52 个路由，主要分组：
 
 `/api/auth`、`/api/users`、`/api/posts`、`/api/topics`、`/api/activities`、`/api/messages`、
 `/api/notifications`、`/api/announcements`、`/api/admin`、`/api/my`、`/api/home`、`/api/upload`。
@@ -102,7 +102,8 @@ java -Dfile.encoding=UTF-8 -jar target\campus-server.jar
 - 成功响应直接返回数据对象；分页返回 `{ list, total, page, pageSize }`；
 - 失败统一返回 `{ code, message }`（401 未登录/令牌失效、403 无权限、400 参数或业务校验失败、404 资源不存在）；
 - 除登录/注册与 `/uploads/**` 外，所有 `/api/**` 需要 `Authorization: Bearer <jwt>`；
-- 学生访问 `/api/admin/**` 返回 403；被禁用账号登录返回 403。
+- 学生访问 `/api/admin/**` 返回 403；被禁用账号登录返回 403；
+- `DELETE /api/activities/{id}`：仅活动创建教师或管理员可调用，且要求报名未截止、活动未结束；删除时级联清理报名、评价、收藏与指向该活动的旧通知，并给已报名学生写「活动已取消」通知；不满足条件返回 400/403/404。
 
 ## 七、验收脚本
 
@@ -115,7 +116,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1
 报名→签到（signinCode）→评价→积分、私信未读 +1、通知已读、图片上传与 `/uploads/**` 静态访问、
 管理员统计、CORS 等。最近一次结果：**PASS 60 / FAIL 0**（见 `scripts/verify-report.txt`）。
 
-另执行 `mvn test`：**11 / 11 通过**（JUnit 5 + MockMvc + H2）。
+另执行 `mvn test`：**13 / 13 通过**（JUnit 5 + MockMvc + H2；其中集成测试 7 个，含活动删除与级联清理）。
 
 ## 八、常见问题
 

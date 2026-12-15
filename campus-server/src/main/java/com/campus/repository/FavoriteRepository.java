@@ -16,5 +16,7 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Long> {
 
     long countByTargetTypeAndTargetId(String targetType, Long targetId);
 
+    void deleteByTargetTypeAndTargetId(String targetType, Long targetId);
+
     long countByUserId(Long userId);
 }
