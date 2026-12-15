@@ -76,7 +76,8 @@ const statusMeta = computed(() => {
 .category-chip {
   height: 38rpx; padding: 0 14rpx; border-radius: 19rpx;
   background-color: #eaf1ff; color: #3b6ef6; font-size: 21rpx; line-height: 38rpx;
+  white-space: nowrap; flex-shrink: 0;
 }
-.signup-info { display: flex; flex-direction: row; align-items: center; margin-left: auto; }
-.signup-text { margin-left: 6rpx; font-size: 22rpx; color: #8a94a6; }
+.signup-info { display: flex; flex-direction: row; align-items: center; margin-left: auto; flex-shrink: 0; }
+.signup-text { margin-left: 6rpx; font-size: 22rpx; color: #8a94a6; white-space: nowrap; }
 </style>

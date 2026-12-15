@@ -93,7 +93,7 @@ page {
 .btn-block { width: 100%; }
 .btn-disabled { opacity: 0.5; }
 
-.tag { display: inline-flex; align-items: center; height: 40rpx; padding: 0 16rpx; border-radius: 20rpx; font-size: 22rpx; line-height: 1; }
+.tag { display: inline-flex; align-items: center; height: 40rpx; padding: 0 16rpx; border-radius: 20rpx; font-size: 22rpx; line-height: 1; white-space: nowrap; flex-shrink: 0; }
 .tag-primary { background-color: var(--c-primary-light); color: var(--c-primary); }
 .tag-success { background-color: var(--c-success-light); color: var(--c-success); }
 .tag-warning { background-color: var(--c-warning-light); color: #b45309; }

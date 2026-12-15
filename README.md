@@ -235,10 +235,11 @@ npm run build:mp-weixin
 | 5 | `test(tooling): …` | 浏览器端到端脚本、验收脚本、报告与视频生成工具、打包脚本 |
 | 6 | `chore: 答辩材料移出仓库并加入忽略规则，更新 README 说明` | `.gitignore` 增加 `/答辩材料/`、README 标注本地资料 |
 | 7 | `feat(activity): 支持删除报名未截止的活动…` | 后端级联清理与通知、教师端/详情页删除入口、测试与文档更新 |
+| 8 | `fix(ui): 活动详情标签行自适应…` | 标签不收缩可换行（nowrap + flex-wrap），报名人数独立成行；报告与截图同步 |
 
 - **版本标签**：`v1.0.0`（答辩交付版本）、`v1.1.0`（删除活动功能版本）；`git tag -l` 可查看
 - **忽略规则**：`node_modules/`、`dist/`、`target/`（含 jar）、`_video/frames/`（录制中间帧）、`_shots*/`（调试截图）、`_archive_旧排序项目/`、**`答辩材料/`（个人答辩准备资料）**、提交包 zip、本地日志与临时脚本均不入库；
-  保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪约 280 个文件、约 18 MB。
+  保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪约 283 个文件、约 18 MB。
 - 常用命令：
 
 ```bash

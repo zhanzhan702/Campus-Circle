@@ -336,7 +336,7 @@ onShareAppMessage(() => ({
 .topic-chip {
   display: inline-flex; flex-direction: row; align-items: center;
   height: 60rpx; padding: 0 24rpx; margin-right: 14rpx; border-radius: 30rpx;
-  font-size: 25rpx; font-weight: 500;
+  font-size: 25rpx; font-weight: 500; white-space: nowrap; flex-shrink: 0;
 }
 .topic-count { margin-left: 8rpx; font-size: 20rpx; opacity: 0.75; }
 .recommend-wrap { margin-bottom: 22rpx; }
@@ -354,8 +354,9 @@ onShareAppMessage(() => ({
 .mini-tag {
   height: 34rpx; padding: 0 12rpx; border-radius: 17rpx;
   background-color: #eaf1ff; color: #3b6ef6; font-size: 20rpx; line-height: 34rpx;
+  white-space: nowrap; flex-shrink: 0;
 }
-.mini-count { margin-left: 12rpx; font-size: 21rpx; color: #9aa3b2; }
+.mini-count { margin-left: 12rpx; font-size: 21rpx; color: #9aa3b2; white-space: nowrap; }
 .feed-head { display: flex; flex-direction: row; align-items: center; justify-content: space-between; margin: 6rpx 0 18rpx; }
 .sort-row { display: flex; flex-direction: row; }
 .sort-chip {

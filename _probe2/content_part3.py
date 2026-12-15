@@ -162,6 +162,7 @@ def build(doc):
               ['活动封面在列表小图中文字被裁切', '封面按 750×420 设计，列表缩略图比例不同', '重新生成居中排版的封面图，标题居中并限制两行，任意裁切都能看到主题'],
               ['Windows 下 Vite 监听文件偶发 EBUSY', '压缩包/文档被 Watch 进程占用', 'vite.config.js 改为轮询监听并忽略 zip/docx 等文件'],
               ['后端 Spring Boot 4 配置项与旧版不同', 'Boot 4 调整了 starter 与测试注解包路径', '使用 spring-boot-starter-webmvc 与 Boot 4 的测试注解，Security 7 用新的配置写法'],
+              ['活动详情标签在窄屏被压成两行（学术讲座 / +25 积分 / 签到码 202606）', '标签行未允许换行，标签作为 flex 子项被压缩', '标签加 white-space: nowrap 与 flex-shrink: 0，标签行 flex-wrap: wrap，报名人数独立成行右对齐'],
           ],
           widths=[5.4, 5.4, 5.0],
           title='表 4-3 典型问题与解决方案',

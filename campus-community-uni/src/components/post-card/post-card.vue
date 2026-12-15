@@ -74,11 +74,11 @@ const typeMeta = computed(() => postTypeMeta(props.post.type))
 .head-info { flex: 1; min-width: 0; margin-left: 16rpx; }
 .name-row { display: flex; flex-direction: row; align-items: center; }
 .user-name { font-size: 28rpx; font-weight: 600; color: #1f2430; }
-.type-tag { margin-left: 12rpx; height: 34rpx; padding: 0 12rpx; border-radius: 17rpx; font-size: 20rpx; line-height: 34rpx; }
+.type-tag { margin-left: 12rpx; height: 34rpx; padding: 0 12rpx; border-radius: 17rpx; font-size: 20rpx; line-height: 34rpx; white-space: nowrap; flex-shrink: 0; }
 .post-time { display: block; margin-top: 4rpx; font-size: 22rpx; color: #9aa3b2; }
 .topic-chip {
   height: 42rpx; padding: 0 16rpx; border-radius: 21rpx;
-  font-size: 22rpx; line-height: 42rpx; flex-shrink: 0;
+  font-size: 22rpx; line-height: 42rpx; flex-shrink: 0; white-space: nowrap;
 }
 .post-content {
   display: block;

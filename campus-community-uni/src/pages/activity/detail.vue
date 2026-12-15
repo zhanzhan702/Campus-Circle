@@ -30,6 +30,8 @@
             <view class="tag tag-success">+{{ detail.points }} 积分</view>
             <view v-if="detail.needSignin" class="tag tag-warning">需签到</view>
             <view v-if="isManager && detail.signinCode" class="tag tag-danger">签到码 {{ detail.signinCode }}</view>
+          </view>
+          <view class="count-row">
             <text class="signup-count">{{ detail.signupCount }} 人已报名{{ detail.maxParticipants ? ' / 限 ' + detail.maxParticipants : '' }}</text>
           </view>
         </view>
@@ -295,9 +297,10 @@ function previewImage(index) {
 .title { display: block; font-size: 38rpx; font-weight: 700; color: #1f2430; line-height: 1.4; }
 .meta-row { display: flex; flex-direction: row; align-items: center; margin-top: 14rpx; }
 .meta-text { margin-left: 8rpx; font-size: 24rpx; color: #8a94a6; }
-.tag-row { display: flex; flex-direction: row; align-items: center; margin-top: 18rpx; }
-.tag { margin-right: 12rpx; }
-.signup-count { margin-left: auto; font-size: 22rpx; color: #9aa3b2; }
+.tag-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 18rpx; }
+.tag-row .tag { margin: 0 12rpx 8rpx 0; }
+.count-row { display: flex; flex-direction: row; align-items: center; justify-content: flex-end; margin-top: 2rpx; }
+.signup-count { font-size: 22rpx; color: #9aa3b2; white-space: nowrap; }
 .section-title { font-size: 30rpx; font-weight: 700; color: #1f2430; }
 .section-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 6rpx; }
 .avg-score { font-size: 26rpx; color: #f59e0b; font-weight: 700; }
