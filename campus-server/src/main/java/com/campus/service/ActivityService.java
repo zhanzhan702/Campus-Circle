@@ -10,12 +10,14 @@ import com.campus.entity.Activity;
 import com.campus.entity.Enrollment;
 import com.campus.entity.Evaluation;
 import com.campus.entity.Favorite;
+import com.campus.entity.PostLike;
 import com.campus.entity.User;
 import com.campus.repository.ActivityRepository;
 import com.campus.repository.EnrollmentRepository;
 import com.campus.repository.EvaluationRepository;
 import com.campus.repository.FavoriteRepository;
 import com.campus.repository.NotificationRepository;
+import com.campus.repository.PostLikeRepository;
 import com.campus.repository.UserRepository;
 import com.campus.security.LoginUser;
 import org.springframework.data.domain.Page;
@@ -45,6 +47,7 @@ public class ActivityService {
     private final FavoriteRepository favoriteRepository;
     private final UserRepository userRepository;
     private final NotificationRepository notificationRepository;
+    private final PostLikeRepository postLikeRepository;
     private final NotificationService notificationService;
 
     public ActivityService(ActivityRepository activityRepository,
@@ -53,6 +56,7 @@ public class ActivityService {
                            FavoriteRepository favoriteRepository,
                            UserRepository userRepository,
                            NotificationRepository notificationRepository,
+                           PostLikeRepository postLikeRepository,
                            NotificationService notificationService) {
         this.activityRepository = activityRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -60,6 +64,7 @@ public class ActivityService {
         this.favoriteRepository = favoriteRepository;
         this.userRepository = userRepository;
         this.notificationRepository = notificationRepository;
+        this.postLikeRepository = postLikeRepository;
         this.notificationService = notificationService;
     }
 
@@ -79,6 +84,10 @@ public class ActivityService {
 
     public long signupCount(Long activityId) {
         return enrollmentRepository.countByActivityIdAndStatusNot(activityId, "cancelled");
+    }
+
+    public long likeCount(Long activityId) {
+        return postLikeRepository.countByTargetTypeAndTargetId("activity", activityId);
     }
 
     // ------------------------------------------------------------------ 列表 / 详情
@@ -101,7 +110,7 @@ public class ActivityService {
                 mineId, LocalDateTime.now(), pageable);
         List<Map<String, Object>> data = new ArrayList<>(result.getNumberOfElements());
         for (Activity activity : result.getContent()) {
-            data.add(Dtos.activityListItem(activity, signupCount(activity.getId())));
+            data.add(Dtos.activityListItem(activity, signupCount(activity.getId()), likeCount(activity.getId())));
         }
         return Dtos.page(data, result.getTotalElements(), safePage, safeSize);
     }
@@ -117,6 +126,8 @@ public class ActivityService {
         boolean enrolled = enrollment != null && !"cancelled".equals(enrollment.getStatus());
         boolean favorited = me != 0L && favoriteRepository
                 .findByUserIdAndTargetTypeAndTargetId(me, "activity", id).isPresent();
+        boolean liked = me != 0L && postLikeRepository
+                .findByUserIdAndTargetTypeAndTargetId(me, "activity", id).isPresent();
         User creator = activity.getCreatorId() == null ? null
                 : userRepository.findById(activity.getCreatorId()).orElse(null);
         List<Evaluation> evaluations = evaluationRepository.findByActivityIdOrderByCreateTimeDesc(id);
@@ -125,7 +136,7 @@ public class ActivityService {
             double avg = evaluations.stream().mapToInt(Evaluation::getScore).average().orElse(0);
             averageScore = Math.round(avg * 10) / 10.0;
         }
-        Map<String, Object> data = Dtos.activityDetail(activity, creator, signupCount(id), enrolled, favorited,
+        Map<String, Object> data = Dtos.activityDetail(activity, creator, signupCount(id), likeCount(id), liked, enrolled, favorited,
                 enrollment, averageScore);
         // 签到码只对活动创建者（教师）与管理员可见，学生查看详情时不返回
         LoginUser loginUser = CurrentUser.get();
@@ -224,6 +235,7 @@ public class ActivityService {
         evaluationRepository.deleteByActivityId(id);
         enrollmentRepository.deleteAll(enrollments);
         favoriteRepository.deleteByTargetTypeAndTargetId("activity", id);
+        postLikeRepository.deleteByTargetTypeAndTargetId("activity", id);
         notificationRepository.deleteByRefTypeAndRefId("activity", id);
         activityRepository.delete(activity);
 
@@ -432,7 +444,30 @@ public class ActivityService {
         return result;
     }
 
-    // ------------------------------------------------------------------ 收藏
+    // ------------------------------------------------------------------ 点赞 / 收藏
+
+    @Transactional
+    public Map<String, Object> toggleLike(Long id) {
+        LoginUser loginUser = CurrentUser.require();
+        getActivity(id);
+        PostLike existing = postLikeRepository
+                .findByUserIdAndTargetTypeAndTargetId(loginUser.id(), "activity", id).orElse(null);
+        boolean liked;
+        if (existing != null) {
+            postLikeRepository.delete(existing);
+            liked = false;
+        } else {
+            PostLike like = new PostLike();
+            like.setUserId(loginUser.id());
+            like.setTargetType("activity");
+            like.setTargetId(id);
+            like.setCreateTime(LocalDateTime.now());
+            postLikeRepository.save(like);
+            liked = true;
+        }
+        return Results.of("liked", liked,
+                "likeCount", postLikeRepository.countByTargetTypeAndTargetId("activity", id));
+    }
 
     @Transactional
     public Map<String, Object> toggleFavorite(Long id) {

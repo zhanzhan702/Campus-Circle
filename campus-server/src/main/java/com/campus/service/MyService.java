@@ -14,6 +14,7 @@ import com.campus.repository.EvaluationRepository;
 import com.campus.repository.FavoriteRepository;
 import com.campus.repository.MessageRepository;
 import com.campus.repository.NotificationRepository;
+import com.campus.repository.PostLikeRepository;
 import com.campus.repository.PostRepository;
 import com.campus.repository.UserRepository;
 import com.campus.security.LoginUser;
@@ -37,6 +38,7 @@ public class MyService {
 
     private final PostService postService;
     private final PostRepository postRepository;
+    private final PostLikeRepository postLikeRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final FavoriteRepository favoriteRepository;
     private final EvaluationRepository evaluationRepository;
@@ -47,6 +49,7 @@ public class MyService {
 
     public MyService(PostService postService,
                      PostRepository postRepository,
+                     PostLikeRepository postLikeRepository,
                      EnrollmentRepository enrollmentRepository,
                      FavoriteRepository favoriteRepository,
                      EvaluationRepository evaluationRepository,
@@ -56,6 +59,7 @@ public class MyService {
                      ActivityRepository activityRepository) {
         this.postService = postService;
         this.postRepository = postRepository;
+        this.postLikeRepository = postLikeRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.favoriteRepository = favoriteRepository;
         this.evaluationRepository = evaluationRepository;
@@ -137,7 +141,8 @@ public class MyService {
             for (Activity activity : activityRepository.findAllById(activityIds)) {
                 long signupCount = enrollmentRepository
                         .countByActivityIdAndStatusNot(activity.getId(), "cancelled");
-                activityMap.put(activity.getId(), Dtos.activityListItem(activity, signupCount));
+                activityMap.put(activity.getId(), Dtos.activityListItem(activity, signupCount,
+                        postLikeRepository.countByTargetTypeAndTargetId("activity", activity.getId())));
             }
         }
         List<Map<String, Object>> result = new ArrayList<>(favorites.size());

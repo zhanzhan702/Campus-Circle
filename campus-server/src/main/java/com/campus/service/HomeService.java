@@ -11,6 +11,7 @@ import com.campus.repository.AnnouncementRepository;
 import com.campus.repository.EnrollmentRepository;
 import com.campus.repository.MessageRepository;
 import com.campus.repository.NotificationRepository;
+import com.campus.repository.PostLikeRepository;
 import com.campus.repository.PostRepository;
 import com.campus.repository.UserRepository;
 import com.campus.security.LoginUser;
@@ -33,6 +34,7 @@ public class HomeService {
     private final ActivityRepository activityRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final PostRepository postRepository;
+    private final PostLikeRepository postLikeRepository;
     private final UserRepository userRepository;
     private final NotificationRepository notificationRepository;
     private final MessageRepository messageRepository;
@@ -42,6 +44,7 @@ public class HomeService {
                        ActivityRepository activityRepository,
                        EnrollmentRepository enrollmentRepository,
                        PostRepository postRepository,
+                       PostLikeRepository postLikeRepository,
                        UserRepository userRepository,
                        NotificationRepository notificationRepository,
                        MessageRepository messageRepository,
@@ -50,6 +53,7 @@ public class HomeService {
         this.activityRepository = activityRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.postRepository = postRepository;
+        this.postLikeRepository = postLikeRepository;
         this.userRepository = userRepository;
         this.notificationRepository = notificationRepository;
         this.messageRepository = messageRepository;
@@ -66,7 +70,8 @@ public class HomeService {
         List<Map<String, Object>> activities = new ArrayList<>(upcoming.size());
         for (Activity activity : upcoming) {
             activities.add(Dtos.activityListItem(activity,
-                    enrollmentRepository.countByActivityIdAndStatusNot(activity.getId(), "cancelled")));
+                    enrollmentRepository.countByActivityIdAndStatusNot(activity.getId(), "cancelled"),
+                    postLikeRepository.countByTargetTypeAndTargetId("activity", activity.getId())));
         }
 
         List<Announcement> bannerAnnouncements = announcementRepository

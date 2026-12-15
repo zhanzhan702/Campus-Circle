@@ -15,6 +15,10 @@
       </view>
       <view class="foot-row">
         <view class="category-chip">{{ activity.category }}</view>
+        <view class="like-info">
+          <so-icon :type="activity.liked ? 'heart-filled' : 'heart'" size="12" :color="activity.liked ? '#ef4444' : '#8a94a6'"></so-icon>
+          <text class="like-text">{{ activity.likeCount || 0 }}</text>
+        </view>
         <view class="signup-info">
           <so-icon type="person" size="12" color="#8a94a6"></so-icon>
           <text class="signup-text">
@@ -78,6 +82,8 @@ const statusMeta = computed(() => {
   background-color: #eaf1ff; color: #3b6ef6; font-size: 21rpx; line-height: 38rpx;
   white-space: nowrap; flex-shrink: 0;
 }
+.like-info { display: flex; flex-direction: row; align-items: center; margin-left: 16rpx; flex-shrink: 0; }
+.like-text { margin-left: 6rpx; font-size: 22rpx; color: #8a94a6; }
 .signup-info { display: flex; flex-direction: row; align-items: center; margin-left: auto; flex-shrink: 0; }
 .signup-text { margin-left: 6rpx; font-size: 22rpx; color: #8a94a6; white-space: nowrap; }
 </style>

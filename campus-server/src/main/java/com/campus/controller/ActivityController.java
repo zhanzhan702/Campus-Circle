@@ -91,6 +91,11 @@ public class ActivityController {
         return activityService.evaluations(id);
     }
 
+    @PostMapping("/{id}/like")
+    public Map<String, Object> like(@PathVariable Long id) {
+        return activityService.toggleLike(id);
+    }
+
     @PostMapping("/{id}/favorite")
     public Map<String, Object> favorite(@PathVariable Long id) {
         return activityService.toggleFavorite(id);

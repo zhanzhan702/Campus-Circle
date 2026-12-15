@@ -75,6 +75,10 @@
       </view>
 
       <view class="bottom-bar">
+        <view class="bottom-action" @click="toggleLike">
+          <so-icon :type="detail.liked ? 'heart-filled' : 'heart'" size="20" :color="detail.liked ? '#ef4444' : '#5b6577'"></so-icon>
+          <text class="bottom-text" :style="{ color: detail.liked ? '#ef4444' : '#5b6577' }">{{ detail.likeCount || 0 }}</text>
+        </view>
         <view class="bottom-action" @click="toggleFavorite">
           <so-icon :type="detail.favorited ? 'star-filled' : 'star'" size="20" :color="detail.favorited ? '#f59e0b' : '#5b6577'"></so-icon>
           <text class="bottom-text">收藏</text>
@@ -232,6 +236,16 @@ function removeActivity() {
   })
 }
 
+async function toggleLike() {
+  try {
+    const res = await activityStore.toggleLike(id.value)
+    detail.value.liked = res.liked
+    detail.value.likeCount = res.likeCount
+  } catch (e) {
+    ui.toast(e.message)
+  }
+}
+
 async function toggleFavorite() {
   try {
     const res = await post('/api/activities/' + id.value + '/favorite')
@@ -322,7 +336,7 @@ function previewImage(index) {
   background-color: #fff; padding: 16rpx 28rpx calc(16rpx + env(safe-area-inset-bottom));
   box-shadow: 0 -6rpx 20rpx rgba(31, 41, 55, 0.06);
 }
-.bottom-action { display: flex; flex-direction: row; align-items: center; margin-right: 34rpx; }
+.bottom-action { display: flex; flex-direction: row; align-items: center; margin-right: 26rpx; }
 .bottom-text { margin-left: 8rpx; font-size: 23rpx; color: #5b6577; }
 .manage-btn { margin-left: auto; width: 210rpx; }
 .manager-actions { margin-left: auto; display: flex; flex-direction: row; align-items: center; }

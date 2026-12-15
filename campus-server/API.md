@@ -70,6 +70,7 @@
 | GET | `/api/activities/{id}/statistics` | 签到统计（教师/管理员） | - |
 | POST | `/api/activities/{id}/evaluate` | 评价（仅已签到学生） | `{score, content}` |
 | GET | `/api/activities/{id}/evaluations` | 评价列表 | - |
+| POST | `/api/activities/{id}/like` | 点赞 / 取消点赞（登录用户） | - → `{liked, likeCount}` |
 
 `activity` 字段：
 ```json
@@ -81,8 +82,8 @@
   "startTime": "2026-12-06 08:00:00", "endTime": "2026-12-06 17:00:00",
   "signupDeadline": "2026-12-05 20:00:00", "maxParticipants": 60,
   "points": 15, "needSignin": true, "signinCode": "202601", "status": "published",
-  "viewCount": 120, "signupCount": 20, "images": ["/uploads/cover-01.jpg"],
-  "displayStatus": "signup", "enrolled": false, "favorited": false,
+  "viewCount": 120, "signupCount": 20, "likeCount": 3, "images": ["/uploads/cover-01.jpg"],
+  "displayStatus": "signup", "liked": false, "enrolled": false, "favorited": false,
   "enrollment": null, "creator": {"id": 21, "name": "陈思远"}
 }
 ```
@@ -91,8 +92,9 @@
 
 报名记录 `enrollment`：`{id, activityId, status, remark, signinTime, createTime}`，状态 `enrolled/cancelled/checked_in`。
 报名表单一律走 `POST /enroll`，成功后生成通知；签到成功后按活动 `points` 给用户加积分并写通知。
+点赞复用 likes 表（`target_type=activity`、`target_id=活动 id`，唯一约束 target_type+target_id+user_id 防止重复点赞）：`POST /like` 切换并返回 `{liked, likeCount}`；列表项与详情都返回 `likeCount`，详情返回 `liked`；删除活动时按 target_type/target_id 清理点赞。
 
-**删除活动规则**：`DELETE /api/activities/{id}` 仅活动创建教师或管理员可调用；`status=closed`、已过 `signupDeadline` 或已过 `endTime` 时返回 400（报名已截止 / 活动已结束，无法删除）；否则级联删除该活动的报名、评价、收藏以及 `ref_type=activity, ref_id=id` 的旧通知，并为未取消报名的学生各写一条「活动已取消」通知（`type=activity, refType=activity, refId=null`），返回 `{success:true, id, notified}`。
+**删除活动规则**：`DELETE /api/activities/{id}` 仅活动创建教师或管理员可调用；`status=closed`、已过 `signupDeadline` 或已过 `endTime` 时返回 400（报名已截止 / 活动已结束，无法删除）；否则级联删除该活动的报名、评价、收藏、点赞记录以及 `ref_type=activity, ref_id=id` 的旧通知，并为未取消报名的学生各写一条「活动已取消」通知（`type=activity, refType=activity, refId=null`），返回 `{success:true, id, notified}`。
 
 ## 4. 私信 `/api/messages`
 
@@ -196,8 +198,8 @@
 
 ### 12.3 活动接口细化
 
-- 活动列表项必须字段：`id, title, cover, intro, category, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, displayStatus, signupCount, status, creatorId`。
-- 活动详情在上表基础上额外包含：`content, images, publisher, organizer, guideName, level, signinCode, viewCount, enrolled, favorited, enrollment, creator:{id,name}, averageScore`。
+- 活动列表项必须字段：`id, title, cover, intro, category, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, displayStatus, signupCount, likeCount, status, creatorId`。
+- 活动详情在上表基础上额外包含：`content, images, publisher, organizer, guideName, level, signinCode, viewCount, liked, enrolled, favorited, enrollment, creator:{id,name}, averageScore`。
   - 其中 `signinCode` 仅当请求者为**活动创建教师或管理员**时返回，其他角色（学生）返回 `null`（避免学生自行签到，现场由教师公布）。
 - 删除活动规则见第 3 节：仅创建教师或管理员、报名未截止且活动未结束可删；级联清理报名/评价/收藏/旧通知，并通知已报名学生。
 - 列表 `status` 查询参数含义是**展示状态**：`signup`（报名中）/ `ongoing`（进行中）/ `finished`（已结束）/ `closed`（报名截止），按开始/结束/报名截止时间实时计算；`mine=1` 返回当前教师/管理员发布的活动。

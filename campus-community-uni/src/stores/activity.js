@@ -116,6 +116,20 @@ export const useActivityStore = defineStore('activity', {
       return post('/api/activities/' + id + '/evaluate', payload)
     },
 
+    async toggleLike(id) {
+      const res = await post('/api/activities/' + id + '/like')
+      if (this.detail && this.detail.id === id) {
+        this.detail.liked = res.liked
+        this.detail.likeCount = res.likeCount
+      }
+      const item = this.list.find((a) => a.id === id)
+      if (item) {
+        item.liked = res.liked
+        item.likeCount = res.likeCount
+      }
+      return res
+    },
+
     async toggleFavorite(id) {
       const res = await post('/api/activities/' + id + '/favorite')
       if (this.detail && this.detail.id === id) this.detail.favorited = res.favorited

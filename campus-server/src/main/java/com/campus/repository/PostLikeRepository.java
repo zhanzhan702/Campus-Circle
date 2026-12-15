@@ -15,4 +15,6 @@ public interface PostLikeRepository extends JpaRepository<PostLike, Long> {
     List<PostLike> findByTargetTypeAndTargetId(String targetType, Long targetId);
 
     long countByTargetTypeAndTargetId(String targetType, Long targetId);
+
+    void deleteByTargetTypeAndTargetId(String targetType, Long targetId);
 }

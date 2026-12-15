@@ -1,0 +1,30 @@
+import { launchChrome, waitDevtools, newPage, sleep, killChrome } from './lib/cdp.mjs'
+const PORT = 9374, BASE = 'http://localhost:5181'
+const SHOTS = 'D:\\Code\\vite\\期末项目考核\\campus-community-uni\\_shots\\final'
+setTimeout(() => { console.log('GLOBAL TIMEOUT'); process.exit(3) }, 240000)
+const { proc, userDataDir } = launchChrome(PORT)
+try {
+  await waitDevtools(PORT)
+  const page = await newPage(PORT, 'about:blank')
+  await page.goto(BASE + '/#/pages/login/login', 2500)
+  await page.waitFor(`document.body.textContent.includes('账号登录')`, 60000)
+  await page.typeInto('input.uni-input-input', '20240101')
+  await page.evaluate(`document.querySelectorAll('input.uni-input-input')[1].focus()`)
+  await page.send('Input.insertText', { text: '123456' })
+  await page.click('.login-btn')
+  await page.waitFor(`location.hash.indexOf('pages/index/index') >= 0`, 90000)
+  await page.waitFor(`document.body.textContent.includes('校园动态')`, 90000)
+  await sleep(1800)
+  await page.evaluate(`document.querySelectorAll('.uni-tabbar__item')[1].click()`)
+  await page.waitFor(`document.querySelectorAll('.activity-card').length > 0`, 60000)
+  await sleep(2000)
+  await page.screenshot(SHOTS + '\\08-activity-list.png')
+  console.log('shot 08-activity-list')
+  await page.evaluate(`(() => { const c = Array.from(document.querySelectorAll('.activity-card')).find(x => x.textContent.includes('答辩演示·社团开放日')); if (c) c.click(); return !!c })()`)
+  await page.waitFor(`document.body.textContent.includes('活动介绍')`, 60000)
+  await sleep(2000)
+  await page.screenshot(SHOTS + '\\09-activity-detail.png')
+  console.log('shot 09-activity-detail')
+  const info = await page.evaluate(`(() => { const a = document.querySelectorAll('.bottom-bar .bottom-action')[0]; return { text: a.textContent.trim(), color: getComputedStyle(a.querySelector('.so-icon')).color, card: document.querySelector('.tag-row') ? 'detail-ok' : '' } })()`)
+  console.log('like button:', JSON.stringify(info))
+} catch (e) { console.error('FAIL', e.message); process.exitCode = 1 } finally { killChrome(proc, userDataDir); await sleep(300); process.exit(process.exitCode || 0) }

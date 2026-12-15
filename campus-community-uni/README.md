@@ -129,7 +129,7 @@ npm run build:mp-weixin
 
 - `auth`：token、user（role / points / avatarColor），`restore / login / register / fetchMe / updateProfile / logout`；
 - `feed`：动态列表 + 分页 + 话题 + 排序，点赞走**局部更新**（只改对应卡片的 liked / likeCount，不重拉列表）；
-- `activity`：活动列表与筛选、详情、报名/取消、**删除未截止活动（removeActivity，同步清理本地列表/我的报名缓存）**、签到、评价、教师端名单与统计；
+- `activity`：活动列表与筛选、详情、报名/取消、**删除未截止活动（removeActivity，同步清理本地列表/我的报名缓存）**、**点赞/收藏（toggleLike/toggleFavorite，同步详情与列表缓存）**、签到、评价、教师端名单与统计；
 - `message`：私信会话、系统通知、两类未读数；
 - `ui`：tabBar 红点（消息 Tab index=3）、全局 toast / confirm。
 
@@ -162,3 +162,4 @@ tabBar 未读红点与已读联动、通知类型与角色菜单的动态渲染�
 | `npm run build:mp-weixin` | 成功（27 个页面均生成 wxml，可导入微信开发者工具） |
 | Chrome 无头端到端（390×844） | 18/18 交互断言通过，控制台 0 未处理异常 |
 | 活动删除专项（390×844） | 14/14 通过（管理页删除、详情页删除、不可删除提示、学生端 404、级联清理与通知） |
+| 活动点赞专项（390×844） | 6/6 通过（详情点赞/取消、数量与接口一致、列表卡片点赞数、底栏布局） |

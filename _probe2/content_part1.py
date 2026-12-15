@@ -52,7 +52,7 @@ def build(doc):
           [
               ['FR-01', '登录与资料', '账号密码登录、注册、JWT 持久化、编辑个人资料', '登录、注册、编辑资料'],
               ['FR-02', '动态广场', '信息流（最新/最热）、话题筛选、搜索、九宫格图片、动态类型（日常/求助/失物招领）', '首页、话题与搜索'],
-              ['FR-03', '评论点赞收藏', '动态点赞、评论与回复、评论点赞、收藏动态', '动态详情、我的收藏'],
+              ['FR-03', '评论点赞收藏', '动态与活动点赞、评论与回复、评论点赞、收藏动态/活动', '动态详情、活动详情、我的收藏'],
               ['FR-04', '私信与通知', '一对一私信、消息列表、未读红点、系统通知、通知详情跳转', '消息中心、私信聊天、系统通知'],
               ['FR-05', '活动报名', '活动列表与详情、报名表单、取消报名、我的报名', '活动列表、活动详情、报名、我的报名'],
               ['FR-06', '签到与评价', '4 位签到码签到、签到积分、已签到学生评分与文字评价', '签到、评价、活动详情'],
@@ -96,7 +96,7 @@ def build(doc):
          '前端运行在 Node.js 24 环境，使用 uni-app 3.0（Vue 3 编译器）+ Vue 3.4.21 + Vite 5.2.8 + Pinia 2.1.7，'
          'H5 开发服务器监听 5181 端口；后端使用 Java 17 + Spring Boot 4.1.2 + Spring Data JPA + Spring Security + MySQL 8，'
          '监听 3100 端口，数据库为 campus_community（12 张表）。'
-         '验收标准共 19 项，覆盖学生、教师、管理员三种角色的核心操作（含删除报名未截止活动）与多端构建，要求在 H5 端逐项通过且控制台无未处理异常。')
+         '验收标准共 20 项，覆盖学生、教师、管理员三种角色的核心操作（含删除报名未截止活动、活动点赞）与多端构建，要求在 H5 端逐项通过且控制台无未处理异常。')
 
     # ======================== 二 WEB前端总体设计 ========================
     h1(doc, '二 WEB前端总体设计')
@@ -140,7 +140,7 @@ def build(doc):
               ['/api/auth', 'POST /login、POST /register、GET /me、PUT /profile', '登录、注册、当前用户与资料修改'],
               ['/api/posts', 'GET /posts、GET /posts/{id}、POST /posts、POST like/favorite、GET/POST comments', '动态列表、详情、发布、点赞收藏、评论'],
               ['/api/topics', 'GET /topics', '话题聚合（按话题统计动态数量）'],
-              ['/api/activities', 'GET /activities、GET /activities/{id}、POST /activities、DELETE /activities/{id}、POST /enroll、DELETE /enroll、POST /checkin、POST /evaluate', '活动列表、详情、发布、删除（报名未截止）、报名与取消、签到、评价'],
+              ['/api/activities', 'GET /activities、GET /activities/{id}、POST /activities、DELETE /activities/{id}、POST /{id}/like、POST /enroll、DELETE /enroll、POST /checkin、POST /evaluate', '活动列表、详情、发布、删除（报名未截止）、点赞、报名与取消、签到、评价'],
               ['/api/messages', 'GET /conversations、GET/POST /conversations/{id}/messages、GET unread-count', '私信会话与消息、未读数'],
               ['/api/notifications', 'GET /notifications、POST /{id}/read、POST read-all、GET unread-count', '系统通知与已读状态'],
               ['/api/announcements', 'GET /announcements、POST、PUT、DELETE', '公告与首页轮播'],

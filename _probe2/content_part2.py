@@ -242,7 +242,7 @@ async function submit() {
     h3(doc, '3.2.5 活动列表与详情：状态机驱动的操作按钮')
     para(doc,
          '活动列表支持按分类（8 类）、展示状态（报名中/进行中/已结束）、关键词筛选，并分页加载。'
-         '活动详情页展示封面、时间地点、主办与指导老师、活动介绍、评价列表；底部操作栏根据「报名/签到/评价」三种状态显示不同按钮：'
+         '活动详情页展示封面、时间地点、主办与指导老师、活动介绍、评价列表；底部固定操作栏提供「点赞 / 收藏 / 咨询」入口（点赞为心形图标 + 点赞数，点击切换 liked/likeCount，活动卡片同步显示点赞数），右侧再根据「报名/签到/评价」状态显示按钮：'
          '已报名且活动进行中显示「去签到」，已签到显示「去评价」，未报名且可报名显示「立即报名」，'
          '已报名显示「取消报名」，教师/管理员则显示「管理」入口。')
     code_block(doc, '''
@@ -485,7 +485,7 @@ const layoutCount = computed(() => {
           [
               ['auth', 'token / user（含 role、points、avatarColor）', 'restore、login、register、fetchMe、updateProfile、logout', '全部页面（登录守卫、请求令牌）'],
               ['feed', '动态列表、分页、话题、排序、话题列表', 'fetch、loadMore、refresh、setTopic、fetchTopics、toggleLike、toggleFavorite', '首页、话题页、我的动态、收藏'],
-              ['activity', '活动列表、筛选条件、当前详情、我的报名/评价', 'fetch、fetchDetail、enroll、cancel、removeActivity、checkin、evaluate、fetchParticipants、fetchStatistics', '活动列表、详情、报名签到评价、教师管理'],
+              ['activity', '活动列表、筛选条件、当前详情、我的报名/评价', 'fetch、fetchDetail、enroll、cancel、removeActivity、toggleLike、toggleFavorite、checkin、evaluate、fetchParticipants、fetchStatistics', '活动列表、详情、报名签到评价、教师管理'],
               ['message', '私信会话、通知列表、两类未读数', 'refreshUnread、fetchConversations、fetchNotifications、markRead、sendMessage', '消息中心、私信、通知、我的'],
               ['ui', '未读徽标、全局提示', 'setUnread、applyBadge、toast、confirm', '全部页面（tabBar 红点、提示）'],
           ],
@@ -556,7 +556,7 @@ export function request(options = {}) {
               ['首页', 'GET /api/home、GET /api/posts、GET /api/topics、GET unread-count', 'feed、message、ui'],
               ['动态详情', 'GET /api/posts/{id}、GET/POST comments、POST like/favorite、POST /api/messages/conversations/with/{uid}', 'feed、message'],
               ['发布动态', 'POST /api/upload、POST /api/posts', 'feed'],
-              ['活动列表/详情', 'GET /api/activities、GET /api/activities/{id}、GET evaluations', 'activity'],
+              ['活动列表/详情', 'GET /api/activities、GET /api/activities/{id}、POST like/favorite、GET evaluations', 'activity'],
               ['报名/签到/评价', 'POST enroll、DELETE enroll、POST checkin、POST evaluate', 'activity'],
               ['消息中心/私信/通知', 'GET conversations、GET/POST messages、GET notifications、POST read', 'message'],
               ['我的', 'GET /api/my/overview、GET /api/my/posts|enrollments|favorites|evaluations', 'auth、activity'],

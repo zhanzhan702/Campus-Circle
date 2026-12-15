@@ -1,6 +1,7 @@
 package com.campus;
 
 import com.campus.entity.User;
+import com.campus.repository.PostLikeRepository;
 import com.campus.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +42,9 @@ class CampusApiIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private PostLikeRepository postLikeRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -297,6 +301,11 @@ class CampusApiIntegrationTest {
                         .header("Authorization", "Bearer " + studentToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.favorited").value(true));
+        mockMvc.perform(post("/api/activities/" + activityId + "/like")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(true))
+                .andExpect(jsonPath("$.likeCount").value(1));
 
         // 学生不能删除
         mockMvc.perform(delete("/api/activities/" + activityId)
@@ -324,6 +333,9 @@ class CampusApiIntegrationTest {
                         .header("Authorization", "Bearer " + studentToken))
                 .andExpect(status().isOk()).andReturn();
         assertThat(body(favorites)).doesNotContain(title);
+
+        // 活动点赞记录已随活动删除清理
+        assertThat(postLikeRepository.countByTargetTypeAndTargetId("activity", activityId)).isZero();
 
         // 学生收到「活动已取消」通知
         MvcResult notifications = mockMvc.perform(get("/api/notifications")
@@ -374,6 +386,74 @@ class CampusApiIntegrationTest {
         mockMvc.perform(delete("/api/activities/99999999")
                         .header("Authorization", "Bearer " + teacherToken))
                 .andExpect(status().isNotFound());
+    }
+
+    // ------------------------------------------------------------------ 活动点赞
+
+    @Test
+    void activityLikeToggleShouldUpdateCountAndLiked() throws Exception {
+        String teacherToken = login("teacher", "123456");
+        String studentToken = login("20240101", "123456");
+        String title = "集成测试点赞活动-" + System.currentTimeMillis();
+        LocalDateTime start = LocalDateTime.now().plusDays(2).withHour(9).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime end = start.plusHours(2);
+        LocalDateTime deadline = LocalDateTime.now().plusDays(1);
+        String createJson = String.format("{\"title\":\"%s\",\"cover\":\"/uploads/cover-01.jpg\","
+                        + "\"intro\":\"点赞测试\",\"content\":\"点赞测试\",\"category\":\"志愿服务\","
+                        + "\"location\":\"测试地点\",\"startTime\":\"%s\",\"endTime\":\"%s\","
+                        + "\"signupDeadline\":\"%s\",\"maxParticipants\":10,\"points\":5,"
+                        + "\"needSignin\":false}",
+                title, TIME.format(start), TIME.format(end), TIME.format(deadline));
+        MvcResult created = mockMvc.perform(post("/api/activities")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson))
+                .andExpect(status().isOk())
+                .andReturn();
+        long activityId = ((Number) JsonPath.read(body(created), "$.id")).longValue();
+
+        // 未登录不能点赞
+        mockMvc.perform(post("/api/activities/" + activityId + "/like"))
+                .andExpect(status().isUnauthorized());
+
+        // 学生点赞
+        mockMvc.perform(post("/api/activities/" + activityId + "/like")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(true))
+                .andExpect(jsonPath("$.likeCount").value(1));
+
+        // 学生看详情：liked=true、likeCount=1
+        mockMvc.perform(get("/api/activities/" + activityId)
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(true))
+                .andExpect(jsonPath("$.likeCount").value(1));
+
+        // 教师看详情：自己的活动 liked=false、likeCount=1
+        mockMvc.perform(get("/api/activities/" + activityId)
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(false))
+                .andExpect(jsonPath("$.likeCount").value(1));
+
+        // 列表也返回 likeCount
+        mockMvc.perform(get("/api/activities").param("keyword", title).param("pageSize", "10")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.list[0].likeCount").value(1));
+
+        // 再次点击取消点赞
+        mockMvc.perform(post("/api/activities/" + activityId + "/like")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(false))
+                .andExpect(jsonPath("$.likeCount").value(0));
+        mockMvc.perform(get("/api/activities/" + activityId)
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.liked").value(false))
+                .andExpect(jsonPath("$.likeCount").value(0));
     }
 
     // ------------------------------------------------------------------ 辅助

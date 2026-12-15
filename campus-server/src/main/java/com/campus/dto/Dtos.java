@@ -167,7 +167,7 @@ public final class Dtos {
         return "ongoing";
     }
 
-    private static void putActivityBase(Map<String, Object> map, Activity activity, long signupCount) {
+    private static void putActivityBase(Map<String, Object> map, Activity activity, long signupCount, long likeCount) {
         map.put("id", activity.getId());
         map.put("title", activity.getTitle());
         map.put("cover", activity.getCover());
@@ -182,23 +182,24 @@ public final class Dtos {
         map.put("needSignin", Boolean.TRUE.equals(activity.getNeedSignin()));
         map.put("displayStatus", displayStatus(activity, LocalDateTime.now()));
         map.put("signupCount", signupCount);
+        map.put("likeCount", likeCount);
         map.put("status", activity.getStatus());
         map.put("creatorId", activity.getCreatorId());
     }
 
     /** 活动列表项 */
-    public static Map<String, Object> activityListItem(Activity activity, long signupCount) {
+    public static Map<String, Object> activityListItem(Activity activity, long signupCount, long likeCount) {
         Map<String, Object> map = new LinkedHashMap<>();
-        putActivityBase(map, activity, signupCount);
+        putActivityBase(map, activity, signupCount, likeCount);
         return map;
     }
 
     /** 活动详情 */
-    public static Map<String, Object> activityDetail(Activity activity, User creator, long signupCount,
-                                                     boolean enrolled, boolean favorited,
+    public static Map<String, Object> activityDetail(Activity activity, User creator, long signupCount, long likeCount,
+                                                     boolean liked, boolean enrolled, boolean favorited,
                                                      Enrollment enrollment, Double averageScore) {
         Map<String, Object> map = new LinkedHashMap<>();
-        putActivityBase(map, activity, signupCount);
+        putActivityBase(map, activity, signupCount, likeCount);
         map.put("content", activity.getContent());
         map.put("images", activity.getCover() == null || activity.getCover().isBlank()
                 ? new ArrayList<String>() : List.of(activity.getCover()));
@@ -208,6 +209,7 @@ public final class Dtos {
         map.put("level", activity.getLevel());
         map.put("signinCode", activity.getSigninCode());
         map.put("viewCount", zero(activity.getViewCount()));
+        map.put("liked", liked);
         map.put("enrolled", enrolled);
         map.put("favorited", favorited);
         map.put("enrollment", enrollment == null ? null : enrollment(elEnrollment(enrollment)));
