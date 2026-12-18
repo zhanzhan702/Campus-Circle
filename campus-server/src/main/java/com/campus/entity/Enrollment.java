@@ -47,6 +47,28 @@ public class Enrollment {
     @Column(name = "signin_time")
     private LocalDateTime signinTime;
 
+    /** 补签状态：null 无申请 / pending 待审核 / approved 已通过 / rejected 未通过 */
+    @Column(name = "makeup_status", length = 16)
+    private String makeupStatus;
+
+    @Column(name = "makeup_reason", length = 500)
+    private String makeupReason;
+
+    @Column(name = "makeup_image", length = 500)
+    private String makeupImage;
+
+    /** 补签申请提交时间 */
+    @Column(name = "makeup_time")
+    private LocalDateTime makeupTime;
+
+    /** 负责人审核时间 */
+    @Column(name = "makeup_review_time")
+    private LocalDateTime makeupReviewTime;
+
+    /** 审核人用户 id */
+    @Column(name = "makeup_reviewer_id")
+    private Long makeupReviewerId;
+
     @Column(name = "create_time")
     private LocalDateTime createTime;
 }

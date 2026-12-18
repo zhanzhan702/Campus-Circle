@@ -66,6 +66,9 @@
 | DELETE | `/api/activities/{id}` | 删除活动（创建教师/管理员；报名未截止且未结束） | - → `{success, id, notified}` |
 | DELETE | `/api/activities/{id}/enroll` | 取消报名（仅报名截止前） | - |
 | POST | `/api/activities/{id}/checkin` | 签到（仅活动开始~结束窗口内） | `{code}` |
+| POST | `/api/activities/{id}/makeup` | 申请补签（活动结束后、已报名未签到，提交理由+到场图片） | `{reason, image}` |
+| GET | `/api/activities/{id}/makeup-requests` | 负责人查看补签申请（待审核排前） | - |
+| POST | `/api/activities/{id}/makeup-requests/{enrollmentId}/review` | 负责人审核补签（通过/拒绝） | `{action:"approve"|"reject"}` |
 | GET | `/api/activities/{id}/participants` | 报名名单（教师/管理员） | - |
 | GET | `/api/activities/{id}/statistics` | 签到统计（教师/管理员） | - |
 | POST | `/api/activities/{id}/evaluate` | 评价（仅已签到学生，且活动结束后） | `{score, content}` |
@@ -90,8 +93,9 @@
 `displayStatus` 取 `signup`（报名中）/ `ongoing`（进行中）/ `finished`（已结束）/ `closed`（报名截止）。
 列表项可省略 `content/images/enrollment`。
 
-报名记录 `enrollment`：`{id, activityId, status, remark, signinTime, createTime}`，状态 `enrolled/cancelled/checked_in`。
+报名记录 `enrollment`：`{id, activityId, status, remark, signinTime, createTime, makeupStatus, makeupReason, makeupImage, makeupTime, makeupReviewTime}`，状态 `enrolled/cancelled/checked_in`；`makeupStatus` 为 `null/pending/approved/rejected`。
 报名表单一律走 `POST /enroll`，成功后生成通知；签到成功后按活动 `points` 给用户加积分并写通知。
+**补签规则**：活动结束（`now > endTime`）后，已报名但未签到的学生可提交补签申请 `{reason, image}`（理由≤200字、到场图片必填，图片为上传后 `/uploads/...` 地址）。同一报名仅允许一份补签申请：提交后 `makeupStatus=pending`（显示「补签审核中」）；负责人 `approve` → `approved`，同时 `enrollment.status=checked_in`（按已签到处理：可评价、计入签到统计、发放活动积分并通知）；`reject` → `rejected`（`status` 仍为 enrolled，显示「未参与」，不能再次申请）。从未申请过且活动已结束未签到的报名 `makeupStatus=null`，前端按钮显示橙色「待补签」。
 **签到 / 评价时间规则**：签到窗口 = `startTime ~ endTime`（未开始或已结束返回 400）；取消报名只能在 `signupDeadline` 之前（截止后返回 400「报名已截止，无法取消报名」）；评价在活动结束后（`now >= endTime`）才开放，且要求已签到。
 **签到方式**：`signinType=code` 使用 4 位签到码；`signinType=qr` 的二维码内容为 `http(s)://<host>/#/pages/activity/signin?id=<activityId>&code=<signinCode>`（学生用手机系统相机 / 微信扫一扫打开签到页，自动带入签到码后点击确认）。两种方式都调用同一个 `POST /checkin {code}` 校验。
 点赞复用 likes 表（`target_type=activity`、`target_id=活动 id`，唯一约束 target_type+target_id+user_id 防止重复点赞）：`POST /like` 切换并返回 `{liked, likeCount}`；列表项与详情都返回 `likeCount`，详情返回 `liked`；删除活动时按 target_type/target_id 清理点赞。
@@ -198,7 +202,7 @@
 | GET `/api/my/favorites` | 数组：`[{id, targetType:"post"|"activity", post:完整post|null, activity:活动列表项|null, createTime}]` |
 | GET `/api/my/evaluations` | 数组：`[{id, activityId, activityTitle, score, content, createTime}]` |
 | GET `/api/my/overview` | `{posts, activities, enrollments, favorites, notifications, unreadMessages, points, pendingPosts}`（`pendingPosts` 仅管理员有意义，其他角色返回 0） |
-| GET `/api/my/activities` | 数组：`[{activityId, title, cover, category, creatorId, creatorName, startTime, endTime, signupDeadline, location, points, displayStatus, phase:"pending"|"ongoing"|"finished", needSignin, signinType:"code"|"qr", role:"owner"|"participant", signupCount, signinCode(仅 role=owner 返回), enrollStatus, signinTime, evaluated}]`；我报名的（未取消）+ 我发布的去重合并，未结束在前、已结束在后 |
+| GET `/api/my/activities` | 数组：`[{activityId, title, cover, category, creatorId, creatorName, startTime, endTime, signupDeadline, location, points, displayStatus, phase:"pending"|"ongoing"|"finished", needSignin, signinType:"code"|"qr", role:"owner"|"participant", signupCount, signinCode(仅 role=owner 返回), enrollStatus, signinTime, evaluated, makeupStatus(null/pending/approved/rejected)}]`；我报名的（未取消）+ 我发布的去重合并，未结束在前、已结束在后 |
 
 ### 12.3 活动接口细化
 
@@ -211,6 +215,7 @@
   `[{id, user:{id,name,avatarColor,college,className}, remark, status, signinTime, createTime}]`。
 - `GET /api/activities/{id}/statistics`（教师/管理员）返回：
   `{signupCount, checkedInCount, notCheckedCount, rate, pointsTotal}`（`rate` 为签到率百分比整数）。
+- 补签：`POST /api/activities/{id}/makeup`（已报名未签到、活动结束）→ `GET /api/activities/{id}/makeup-requests`（仅负责人/管理员；数组 `[{enrollmentId,userId,user,remark,reason,image,makeupStatus,makeupTime,reviewTime,enrollStatus}]`）→ `POST /api/activities/{id}/makeup-requests/{enrollmentId}/review`。`approve`：`makeupStatus=approved` 且 `enrollment.status=checked_in`，发积分并计入 `checkedInCount`；`reject`：`makeupStatus=rejected`，仍为 enrolled。重复审核 400「该补签申请已处理，请勿重复操作」，非负责人 403；`participants` 同时返回 `makeupStatus`。
 - 评价规则：仅 `enrollment.status=checked_in` 的学生可评价，且须在活动结束（`endTime`）后；每人每活动仅一次；`score` 取 1–5；活动详情 `averageScore` 为评价平均分（无评价为 `null`）；`evaluated` 表示当前用户是否已评价。
 - 取消报名：仅 `now < signupDeadline` 可取消（已签到/已取消不可取消）；签到仅在 `startTime <= now <= endTime` 内允许（`startTime` 前返回 400「签到尚未开始，请在活动开始后签到」，`endTime` 后返回 400「活动已结束，无法签到」）。
 
@@ -254,7 +259,7 @@
 
 ## 13. WebSocket 实时推送 `/ws`
 
-私信与系统通知在业务事务提交后，通过原生 WebSocket 推送给在线用户。推送是「尽力而为」的增强通道：离线或断开时消息/通知已写入数据库，前端仍通过现有 REST 接口在进入页面、下拉刷新或重连后拉取（新增 `/api/my/activities` 后共 54 个 REST 接口，原有接口与返回结构保持兼容）。
+私信与系统通知在业务事务提交后，通过原生 WebSocket 推送给在线用户。推送是「尽力而为」的增强通道：离线或断开时消息/通知已写入数据库，前端仍通过现有 REST 接口在进入页面、下拉刷新或重连后拉取（新增补签等接口后共 57 个 REST 接口，原有接口与返回结构保持兼容）。
 
 **连接**
 

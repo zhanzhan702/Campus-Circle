@@ -112,6 +112,18 @@ export const useActivityStore = defineStore('activity', {
       return post('/api/activities/' + id + '/checkin', { code })
     },
 
+    async applyMakeup(id, payload) {
+      return post('/api/activities/' + id + '/makeup', payload)
+    },
+
+    async fetchMakeupRequests(id) {
+      return get('/api/activities/' + id + '/makeup-requests')
+    },
+
+    async reviewMakeup(id, enrollmentId, action) {
+      return post('/api/activities/' + id + '/makeup-requests/' + enrollmentId + '/review', { action })
+    },
+
     async evaluate(id, payload) {
       return post('/api/activities/' + id + '/evaluate', payload)
     },

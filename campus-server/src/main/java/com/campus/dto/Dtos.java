@@ -237,6 +237,11 @@ public final class Dtos {
         map.put("status", enrollment.getStatus());
         map.put("remark", enrollment.getRemark());
         map.put("signinTime", fmt(enrollment.getSigninTime()));
+        map.put("makeupStatus", enrollment.getMakeupStatus());
+        map.put("makeupReason", enrollment.getMakeupReason());
+        map.put("makeupImage", enrollment.getMakeupImage());
+        map.put("makeupTime", fmt(enrollment.getMakeupTime()));
+        map.put("makeupReviewTime", fmt(enrollment.getMakeupReviewTime()));
         map.put("createTime", fmt(enrollment.getCreateTime()));
         return map;
     }

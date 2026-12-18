@@ -109,6 +109,7 @@ public class MyService {
             item.put("location", activity.getLocation());
             item.put("points", activity.getPoints());
             item.put("enrollStatus", enrollment.getStatus());
+            item.put("makeupStatus", enrollment.getMakeupStatus());
             item.put("displayStatus", Dtos.displayStatus(activity, now));
             item.put("needSignin", Boolean.TRUE.equals(activity.getNeedSignin()));
             item.put("evaluated", evaluationMap.containsKey(activity.getId()));
@@ -183,6 +184,7 @@ public class MyService {
                 item.put("signinCode", activity.getSigninCode());
             }
             item.put("enrollStatus", enrollment == null ? null : enrollment.getStatus());
+            item.put("makeupStatus", enrollment == null ? null : enrollment.getMakeupStatus());
             item.put("signinTime", enrollment == null ? null : Dtos.fmt(enrollment.getSigninTime()));
             item.put("evaluated", evaluatedIds.contains(activity.getId()));
             result.add(item);

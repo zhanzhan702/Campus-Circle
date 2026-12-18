@@ -59,6 +59,10 @@
       "style": { "navigationBarTitleText": "活动评价" }
     },
     {
+      "path": "pages/activity/makeup",
+      "style": { "navigationBarTitleText": "补签申请" }
+    },
+    {
       "path": "pages/message/chat",
       "style": { "navigationBarTitleText": "私信" }
     },

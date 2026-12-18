@@ -33,6 +33,7 @@
               <view class="mc-tags">
                 <text class="mc-points">+{{ item.points || 0 }} 积分</text>
                 <text class="mc-role" :class="{ owner: item.role === 'owner' }">角色：{{ item.role === 'owner' ? '负责人' : '参与者' }}</text>
+                <text v-if="item.role === 'participant' && item.makeupStatus === 'approved'" class="mc-makeup">已补签</text>
               </view>
             </view>
           </view>
@@ -91,6 +92,7 @@
         <view class="att-tabs">
           <view class="att-tab" :class="{ active: attTab === 'list' }" @click="attTab = 'list'">报名名单</view>
           <view class="att-tab" :class="{ active: attTab === 'stat' }" @click="attTab = 'stat'">签到统计</view>
+          <view class="att-tab" :class="{ active: attTab === 'makeup' }" @click="attTab = 'makeup'">补签审核<text v-if="pendingMakeupCount" class="att-tab-badge">{{ pendingMakeupCount }}</text></view>
         </view>
         <view v-if="attLoading" class="att-loading">加载中…</view>
         <template v-else>
@@ -102,12 +104,12 @@
                 <text class="p-name">{{ p.user.name }}</text>
                 <text class="p-meta">{{ p.user.className }} · {{ p.remark || '无备注' }}</text>
               </view>
-              <view class="tag" :class="p.status === 'checked_in' ? 'tag-success' : 'tag-plain'">
-                {{ p.status === 'checked_in' ? '已签到' : '未签到' }}
+              <view class="tag" :class="participantTagClass(p)">
+                {{ participantLabel(p) }}
               </view>
             </view>
           </view>
-          <view v-else class="stat-grid">
+          <view v-else-if="attTab === 'stat'" class="stat-grid">
             <view class="stat-cell">
               <text class="stat-value">{{ stats.signupCount || 0 }}</text>
               <text class="stat-label">报名人数</text>
@@ -123,6 +125,27 @@
             <view class="stat-cell">
               <text class="stat-value" style="color: #7c3aed">{{ stats.rate || 0 }}%</text>
               <text class="stat-label">签到率</text>
+            </view>
+          </view>
+          <view v-else class="makeup-review">
+            <view v-if="!makeupRequests.length" class="att-empty">还没有补签申请</view>
+            <view v-for="req in makeupRequests" :key="req.enrollmentId" class="makeup-item">
+              <view class="makeup-head">
+                <avatar-view :user="req.user" size="sm"></avatar-view>
+                <view class="p-info">
+                  <text class="p-name">{{ req.user.name }}</text>
+                  <text class="p-meta">{{ req.user.className }} · {{ formatActivityTime(req.makeupTime) }} 提交</text>
+                </view>
+                <text class="makeup-state" :class="'ms-' + req.makeupStatus">{{ makeupLabel(req.makeupStatus) }}</text>
+              </view>
+              <text class="makeup-reason">补签理由：{{ req.reason }}</text>
+              <image class="makeup-photo" :src="imageUrl(req.image)" mode="aspectFill" @click="previewMakeup(req.image)"></image>
+              <text class="makeup-photo-tip">点击图片可查看大图</text>
+              <view v-if="req.makeupStatus === 'pending'" class="makeup-actions">
+                <view class="btn btn-plain btn-sm makeup-btn" @click="reviewMakeup(req, 'reject')">拒绝</view>
+                <view class="btn btn-primary btn-sm makeup-btn" @click="reviewMakeup(req, 'approve')">通过</view>
+              </view>
+              <text v-else-if="req.reviewTime" class="makeup-reviewed">{{ req.makeupStatus === 'approved' ? '已通过' : '已拒绝' }} · {{ formatActivityTime(req.reviewTime) }}</text>
             </view>
           </view>
         </template>
@@ -211,10 +234,24 @@ function statusLabel(status) {
 
 function footHint(item) {
   if (item.role === 'owner') return '已报名 ' + (item.signupCount || 0) + ' 人'
+  if (item.phase === 'finished') {
+    if (item.enrollStatus === 'checked_in') {
+      if (item.makeupStatus === 'approved') return item.evaluated ? '已补签 · 已评价' : '已补签，按签到处理'
+      return item.evaluated ? '已签到 · 已评价' : '已签到'
+    }
+    if (item.enrollStatus === 'enrolled') {
+      if (item.makeupStatus === 'pending') return '补签申请待审核'
+      if (item.makeupStatus === 'approved') return '补签已通过，按签到处理'
+      if (item.makeupStatus === 'rejected') return '补签未通过，未参与'
+      return '活动已结束，可申请补签'
+    }
+    return '活动已结束'
+  }
   return '报名截止：' + formatActivityTime(item.signupDeadline)
 }
 
-// 学生操作按钮状态机：截止前取消报名 → 截止后签到（未开始禁用）→ 签到后评价（未结束禁用）→ 已评价
+// 学生操作按钮状态机：截止前取消报名 → 截止后签到（未开始禁用）→ 签到后评价（未结束禁用）→ 已评价；
+// 活动已结束仍未签到 → 待补签（橙色）→ 补签审核中 → 已补签（可评价）/ 未参与
 function participantAction(item) {
   const now = nowTick.value
   const start = parseTime(item.startTime)
@@ -230,7 +267,9 @@ function participantAction(item) {
     if (!item.needSignin) return { type: 'none', text: '已报名', cls: 'btn-plain', disabled: true }
     if (now < start) return { type: 'signin', text: '去签到', cls: 'btn-primary', disabled: true }
     if (now <= end) return { type: 'signin', text: '去签到', cls: 'btn-primary', disabled: false }
-    return { type: 'none', text: '已结束', cls: 'btn-plain', disabled: true }
+    if (item.makeupStatus === 'pending') return { type: 'none', text: '补签审核中', cls: 'btn-plain', disabled: true }
+    if (item.makeupStatus === 'rejected') return { type: 'none', text: '未参与', cls: 'btn-plain', disabled: true }
+    return { type: 'makeup', text: '待补签', cls: 'btn-warning', disabled: false }
   }
   return { type: 'detail', text: '查看活动', cls: 'btn-plain', disabled: false }
 }
@@ -241,6 +280,7 @@ async function handleParticipant(item) {
   if (action.type === 'detail') return openDetail(item)
   if (action.type === 'signin') return uni.navigateTo({ url: '/pages/activity/signin?id=' + item.activityId })
   if (action.type === 'evaluate') return uni.navigateTo({ url: '/pages/activity/evaluate?id=' + item.activityId })
+  if (action.type === 'makeup') return uni.navigateTo({ url: '/pages/activity/makeup?id=' + item.activityId })
   if (action.type === 'cancel') {
     const ok = await ui.confirm('确定取消报名「' + item.title + '」吗？')
     if (!ok) return
@@ -270,6 +310,9 @@ const attTab = ref('list')
 const attLoading = ref(false)
 const participants = ref([])
 const stats = ref({})
+const makeupRequests = ref([])
+const reviewing = ref(false)
+const pendingMakeupCount = computed(() => makeupRequests.value.filter((r) => r.makeupStatus === 'pending').length)
 const qrDataUrl = ref('')
 const isLocalhost = ref(false)
 
@@ -291,24 +334,76 @@ function buildQr(item) {
 async function openAttendance(item) {
   att.value = item
   attTab.value = 'list'
-  attLoading.value = true
   participants.value = []
   stats.value = {}
+  makeupRequests.value = []
   qrDataUrl.value = ''
   if (item.signinType === 'qr') buildQr(item)
   attVisible.value = true
+  await loadAttendanceData(item.activityId)
+}
+
+async function loadAttendanceData(activityId) {
+  attLoading.value = true
   try {
-    const [p, s] = await Promise.all([
-      activityStore.fetchParticipants(item.activityId),
-      activityStore.fetchStatistics(item.activityId)
+    const [p, s, m] = await Promise.all([
+      activityStore.fetchParticipants(activityId),
+      activityStore.fetchStatistics(activityId),
+      activityStore.fetchMakeupRequests(activityId)
     ])
     participants.value = p || []
     stats.value = s || {}
+    makeupRequests.value = m || []
   } catch (e) {
     ui.toast(e.message)
   } finally {
     attLoading.value = false
   }
+}
+
+function participantLabel(p) {
+  if (p.makeupStatus === 'approved') return '已补签'
+  if (p.makeupStatus === 'pending') return '补签审核中'
+  if (p.makeupStatus === 'rejected') return '未参与'
+  return p.status === 'checked_in' ? '已签到' : '未签到'
+}
+
+function participantTagClass(p) {
+  if (p.makeupStatus === 'pending') return 'tag-warning'
+  if (p.makeupStatus === 'approved' || p.status === 'checked_in') return 'tag-success'
+  return 'tag-plain'
+}
+
+function makeupLabel(status) {
+  if (status === 'pending') return '待审核'
+  if (status === 'approved') return '已通过'
+  if (status === 'rejected') return '已拒绝'
+  return ''
+}
+
+async function reviewMakeup(req, action) {
+  if (reviewing.value) return
+  const name = (req.user && req.user.name) || '学生'
+  const text = action === 'approve'
+    ? '确定通过「' + name + '」的补签申请吗？通过后将按已签到处理，可参与评价并计入签到统计。'
+    : '确定拒绝「' + name + '」的补签申请吗？拒绝后该学生将显示「未参与」，且不能再次申请。'
+  const ok = await ui.confirm(text)
+  if (!ok) return
+  reviewing.value = true
+  try {
+    await activityStore.reviewMakeup(att.value.activityId, req.enrollmentId, action)
+    ui.toast(action === 'approve' ? '已通过补签申请' : '已拒绝补签申请')
+    await loadAttendanceData(att.value.activityId)
+  } catch (e) {
+    ui.toast(e.message)
+  } finally {
+    reviewing.value = false
+  }
+}
+
+function previewMakeup(url) {
+  const src = imageUrl(url)
+  uni.previewImage({ urls: [src], current: src })
 }
 </script>
 
@@ -364,6 +459,21 @@ async function openAttendance(item) {
 .att-tabs { display: flex; flex-direction: row; background-color: #f3f5f9; border-radius: 16rpx; padding: 6rpx; margin-top: 20rpx; }
 .att-tab { flex: 1; text-align: center; height: 58rpx; line-height: 58rpx; border-radius: 12rpx; font-size: 25rpx; color: #5b6577; }
 .att-tab.active { background-color: #fff; color: #3b6ef6; font-weight: 600; box-shadow: 0 2rpx 8rpx rgba(31, 41, 55, 0.06); }
+.att-tab-badge { display: inline-block; min-width: 28rpx; height: 28rpx; line-height: 28rpx; margin-left: 4rpx; padding: 0 6rpx; border-radius: 14rpx; background-color: #f59e0b; color: #fff; font-size: 19rpx; box-sizing: border-box; }
+.mc-makeup { margin-left: 10rpx; font-size: 21rpx; color: #16a34a; background-color: #e9f8ee; padding: 2rpx 10rpx; border-radius: 12rpx; }
+.makeup-review { margin-top: 14rpx; }
+.makeup-item { padding: 16rpx 0; border-bottom: 1rpx solid #f1f4f9; }
+.makeup-head { display: flex; flex-direction: row; align-items: center; }
+.makeup-state { flex-shrink: 0; margin-left: 10rpx; padding: 4rpx 14rpx; border-radius: 14rpx; font-size: 21rpx; }
+.ms-pending { background-color: #fff5e6; color: #d97706; }
+.ms-approved { background-color: #e9f8ee; color: #16a34a; }
+.ms-rejected { background-color: #f1f3f8; color: #5b6577; }
+.makeup-reason { display: block; margin-top: 12rpx; font-size: 24rpx; color: #1f2430; line-height: 1.5; word-break: break-all; }
+.makeup-photo { display: block; margin-top: 10rpx; width: 320rpx; height: 240rpx; border-radius: 16rpx; background-color: #eef1f7; }
+.makeup-photo-tip { display: block; margin-top: 6rpx; font-size: 20rpx; color: #9aa3b2; }
+.makeup-actions { display: flex; flex-direction: row; justify-content: flex-end; margin-top: 12rpx; }
+.makeup-btn { margin-left: 14rpx; min-width: 150rpx; }
+.makeup-reviewed { display: block; margin-top: 10rpx; font-size: 21rpx; color: #9aa3b2; text-align: right; }
 .att-loading { padding: 30rpx 0; text-align: center; color: #9aa3b2; font-size: 23rpx; }
 .att-empty { padding: 26rpx 0; text-align: center; color: #9aa3b2; font-size: 23rpx; }
 .participant { display: flex; flex-direction: row; align-items: center; padding: 16rpx 0; border-bottom: 1rpx solid #f1f4f9; }
@@ -385,6 +495,7 @@ async function openAttendance(item) {
   .mc-cover { width: 148px; height: 83px; }
   .att-cover { width: 112px; height: 63px; }
   .att-sheet { max-height: 80vh; }
+  .makeup-photo { width: 280px; height: 210px; }
   .qr-img { width: 260px; height: 260px; }
   .att-code .signin-code-big { font-size: 84px; }
 }

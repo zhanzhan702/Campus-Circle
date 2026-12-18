@@ -70,6 +70,23 @@ public class ActivityController {
         return activityService.checkin(id, request);
     }
 
+    @PostMapping("/{id}/makeup")
+    public Map<String, Object> applyMakeup(@PathVariable Long id,
+                                           @RequestBody(required = false) Requests.MakeupApply request) {
+        return activityService.applyMakeup(id, request);
+    }
+
+    @GetMapping("/{id}/makeup-requests")
+    public List<Map<String, Object>> makeupRequests(@PathVariable Long id) {
+        return activityService.makeupRequests(id);
+    }
+
+    @PostMapping("/{id}/makeup-requests/{enrollmentId}/review")
+    public Map<String, Object> reviewMakeup(@PathVariable Long id, @PathVariable Long enrollmentId,
+                                            @RequestBody(required = false) Requests.MakeupReview request) {
+        return activityService.reviewMakeup(id, enrollmentId, request);
+    }
+
     @GetMapping("/{id}/participants")
     public List<Map<String, Object>> participants(@PathVariable Long id) {
         return activityService.participants(id);

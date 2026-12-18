@@ -285,6 +285,12 @@ public class ActivityService {
         enrollment.setRemark(request == null || request.remark() == null ? "" : request.remark().trim());
         enrollment.setStatus("enrolled");
         enrollment.setSigninTime(null);
+        enrollment.setMakeupStatus(null);
+        enrollment.setMakeupReason(null);
+        enrollment.setMakeupImage(null);
+        enrollment.setMakeupTime(null);
+        enrollment.setMakeupReviewTime(null);
+        enrollment.setMakeupReviewerId(null);
         if (reEnroll) {
             enrollment.setCreateTime(now);
         }
@@ -367,6 +373,178 @@ public class ActivityService {
         return result;
     }
 
+    // ------------------------------------------------------------------ 补签
+
+    /** 学生提交补签申请：活动结束后、已报名未签到；理由与到场图片必填 */
+    @Transactional
+    public Map<String, Object> applyMakeup(Long id, Requests.MakeupApply request) {
+        LoginUser loginUser = CurrentUser.require();
+        Activity activity = getActivity(id);
+        Enrollment enrollment = enrollmentRepository.findByActivityIdAndUserId(id, loginUser.id())
+                .orElseThrow(() -> new ApiException(400, "请先报名该活动再申请补签"));
+        LocalDateTime now = LocalDateTime.now();
+        if (activity.getEndTime() == null || !now.isAfter(activity.getEndTime())) {
+            throw new ApiException(400, "活动尚未结束，暂不能申请补签");
+        }
+        if (!Boolean.TRUE.equals(activity.getNeedSignin())) {
+            throw new ApiException(400, "该活动无需签到，无法申请补签");
+        }
+        if ("cancelled".equals(enrollment.getStatus())) {
+            throw new ApiException(400, "报名已取消，无法申请补签");
+        }
+        if ("checked_in".equals(enrollment.getStatus())) {
+            throw new ApiException(400, "你已签到，无需申请补签");
+        }
+        if ("pending".equals(enrollment.getMakeupStatus())) {
+            throw new ApiException(400, "补签申请已提交，请等待负责人审核");
+        }
+        if ("approved".equals(enrollment.getMakeupStatus())) {
+            throw new ApiException(400, "补签已通过，无需重复申请");
+        }
+        if ("rejected".equals(enrollment.getMakeupStatus())) {
+            throw new ApiException(400, "补签申请未通过，不能重复申请");
+        }
+        String reason = request == null || request.reason() == null ? "" : request.reason().trim();
+        if (reason.isEmpty()) {
+            throw new ApiException(400, "请填写补签理由");
+        }
+        if (reason.length() > 200) {
+            throw new ApiException(400, "补签理由不能超过 200 字");
+        }
+        String image = request == null || request.image() == null ? "" : request.image().trim();
+        if (image.isEmpty()) {
+            throw new ApiException(400, "请上传到场图片");
+        }
+        if (image.length() > 500) {
+            throw new ApiException(400, "到场图片地址过长");
+        }
+        enrollment.setMakeupStatus("pending");
+        enrollment.setMakeupReason(reason);
+        enrollment.setMakeupImage(image);
+        enrollment.setMakeupTime(now);
+        enrollment.setMakeupReviewTime(null);
+        enrollment.setMakeupReviewerId(null);
+        enrollmentRepository.save(enrollment);
+        if (activity.getCreatorId() != null && !activity.getCreatorId().equals(loginUser.id())) {
+            User student = userRepository.findById(loginUser.id()).orElse(null);
+            notificationService.create(activity.getCreatorId(), "activity", "新的补签申请",
+                    "学生 " + (student == null ? "" : student.getName()) + " 为活动「" + activity.getTitle()
+                            + "」提交了补签申请，请前往「我的活动 → 签到情况 → 补签审核」处理。",
+                    "activity", activity.getId());
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("success", true);
+        result.put("makeupStatus", "pending");
+        result.put("enrollment", Dtos.enrollment(enrollment));
+        return result;
+    }
+
+    /** 负责人查看本活动的补签申请（待审核排前，其余按提交时间倒序） */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> makeupRequests(Long id) {
+        LoginUser loginUser = CurrentUser.requireTeacherOrAdmin();
+        Activity activity = getActivity(id);
+        if (!"admin".equals(loginUser.role())
+                && (activity.getCreatorId() == null || !activity.getCreatorId().equals(loginUser.id()))) {
+            throw new ApiException(403, "只有活动负责人可以查看补签申请");
+        }
+        List<Enrollment> applications = new ArrayList<>();
+        for (Enrollment e : enrollmentRepository.findByActivityIdOrderByCreateTimeAsc(id)) {
+            if (e.getMakeupStatus() != null) {
+                applications.add(e);
+            }
+        }
+        applications.sort((a, b) -> {
+            boolean pa = "pending".equals(a.getMakeupStatus());
+            boolean pb = "pending".equals(b.getMakeupStatus());
+            if (pa != pb) return pa ? -1 : 1;
+            LocalDateTime ta = a.getMakeupTime();
+            LocalDateTime tb = b.getMakeupTime();
+            if (ta == null) return 1;
+            if (tb == null) return -1;
+            return tb.compareTo(ta);
+        });
+        Map<Long, User> users = userRepository.findAllById(
+                        applications.stream().map(Enrollment::getUserId).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(User::getId, Function.identity(), (a, b) -> a));
+        List<Map<String, Object>> result = new ArrayList<>(applications.size());
+        for (Enrollment e : applications) {
+            User user = users.get(e.getUserId());
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("enrollmentId", e.getId());
+            item.put("userId", e.getUserId());
+            item.put("user", user == null ? null : Dtos.userWithClass(user));
+            item.put("remark", e.getRemark());
+            item.put("reason", e.getMakeupReason());
+            item.put("image", e.getMakeupImage());
+            item.put("makeupStatus", e.getMakeupStatus());
+            item.put("makeupTime", Dtos.fmt(e.getMakeupTime()));
+            item.put("reviewTime", Dtos.fmt(e.getMakeupReviewTime()));
+            item.put("enrollStatus", e.getStatus());
+            result.add(item);
+        }
+        return result;
+    }
+
+    /** 负责人审核补签：approve → 视为已签到（可评价、计入签到统计）+ 发放积分；reject → 未参与（不能再次申请） */
+    @Transactional
+    public Map<String, Object> reviewMakeup(Long id, Long enrollmentId, Requests.MakeupReview request) {
+        LoginUser loginUser = CurrentUser.requireTeacherOrAdmin();
+        Activity activity = getActivity(id);
+        if (!"admin".equals(loginUser.role())
+                && (activity.getCreatorId() == null || !activity.getCreatorId().equals(loginUser.id()))) {
+            throw new ApiException(403, "只有活动负责人可以审核补签申请");
+        }
+        Enrollment enrollment = enrollmentRepository.findById(enrollmentId)
+                .orElseThrow(() -> new ApiException(404, "补签申请不存在"));
+        if (!id.equals(enrollment.getActivityId())) {
+            throw new ApiException(404, "补签申请不存在");
+        }
+        if (!"pending".equals(enrollment.getMakeupStatus())) {
+            throw new ApiException(400, "该补签申请已处理，请勿重复操作");
+        }
+        String action = request == null || request.action() == null ? "" : request.action().trim().toLowerCase();
+        if (!"approve".equals(action) && !"reject".equals(action)) {
+            throw new ApiException(400, "审核操作只能为 approve 或 reject");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        enrollment.setMakeupReviewTime(now);
+        enrollment.setMakeupReviewerId(loginUser.id());
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("success", true);
+        if ("approve".equals(action)) {
+            enrollment.setMakeupStatus("approved");
+            enrollment.setStatus("checked_in");
+            enrollment.setSigninTime(now);
+            enrollmentRepository.save(enrollment);
+            User student = userRepository.findById(enrollment.getUserId()).orElse(null);
+            int points = activity.getPoints() == null ? 0 : activity.getPoints();
+            int totalPoints = student == null ? 0 : (student.getPoints() == null ? 0 : student.getPoints());
+            if (student != null && points > 0) {
+                student.setPoints(totalPoints + points);
+                userRepository.save(student);
+                totalPoints += points;
+            }
+            notificationService.create(enrollment.getUserId(), "activity", "补签已通过",
+                    "你对「" + activity.getTitle() + "」的补签申请已通过，已按签到处理并获得 " + points
+                            + " 积分，当前积分 " + totalPoints + "，活动结束后可前往评价。",
+                    "activity", activity.getId());
+            result.put("makeupStatus", "approved");
+            result.put("signinTime", Dtos.fmt(now));
+            result.put("points", points);
+            result.put("totalPoints", totalPoints);
+        } else {
+            enrollment.setMakeupStatus("rejected");
+            enrollmentRepository.save(enrollment);
+            notificationService.create(enrollment.getUserId(), "activity", "补签未通过",
+                    "你对「" + activity.getTitle() + "」的补签申请未通过审核，本次活动按「未参与」记录，不能再次提交补签申请。",
+                    "activity", activity.getId());
+            result.put("makeupStatus", "rejected");
+        }
+        result.put("enrollment", Dtos.enrollment(enrollment));
+        return result;
+    }
+
     // ------------------------------------------------------------------ 名单 / 统计
 
     @Transactional(readOnly = true)
@@ -388,6 +566,7 @@ public class ActivityService {
             item.put("remark", enrollment.getRemark());
             item.put("status", enrollment.getStatus());
             item.put("signinTime", Dtos.fmt(enrollment.getSigninTime()));
+            item.put("makeupStatus", enrollment.getMakeupStatus());
             item.put("createTime", Dtos.fmt(enrollment.getCreateTime()));
             result.add(item);
         }

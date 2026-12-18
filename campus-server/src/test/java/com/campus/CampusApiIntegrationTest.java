@@ -401,6 +401,230 @@ class CampusApiIntegrationTest {
         assertThat(studentItems2.get(0).get("enrollStatus")).isEqualTo("checked_in");
     }
 
+    @Test
+    void makeupApplicationRejectApproveAndReviewRules() throws Exception {
+        String teacherToken = login("teacher", "123456");
+        String studentToken = login("20240101", "123456");
+
+        // ---------- 场景 1：申请 → 负责人驳回 → 显示未参与且不能再申请 ----------
+        String title1 = "集成测试补签驳回-" + System.currentTimeMillis();
+        LocalDateTime start1 = LocalDateTime.now().plusDays(2).withHour(9).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime end1 = start1.plusHours(2);
+        LocalDateTime deadline1 = LocalDateTime.now().plusDays(1);
+        String createJson1 = String.format("{\"title\":\"%s\",\"cover\":\"/uploads/cover-01.jpg\","
+                        + "\"intro\":\"补签测试\",\"content\":\"补签测试\",\"category\":\"志愿服务\","
+                        + "\"location\":\"补签测试地点\",\"startTime\":\"%s\",\"endTime\":\"%s\","
+                        + "\"signupDeadline\":\"%s\",\"maxParticipants\":10,\"points\":9,"
+                        + "\"needSignin\":true,\"signinCode\":\"7788\"}",
+                title1, TIME.format(start1), TIME.format(end1), TIME.format(deadline1));
+        MvcResult created1 = mockMvc.perform(post("/api/activities")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson1))
+                .andExpect(status().isOk())
+                .andReturn();
+        long activity1 = ((Number) JsonPath.read(body(created1), "$.id")).longValue();
+        mockMvc.perform(post("/api/activities/" + activity1 + "/enroll")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"remark\":\"补签测试报名\"}"))
+                .andExpect(status().isOk());
+
+        // 活动未结束，暂不能申请补签
+        mockMvc.perform(post("/api/activities/" + activity1 + "/makeup")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"现场人多没签上\",\"image\":\"/uploads/makeup-proof.png\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("活动尚未结束，暂不能申请补签"));
+
+        Activity act1 = activityRepository.findById(activity1).orElseThrow();
+        act1.setStartTime(LocalDateTime.now().minusHours(3));
+        act1.setEndTime(LocalDateTime.now().minusHours(1));
+        act1.setSignupDeadline(LocalDateTime.now().minusHours(4));
+        activityRepository.save(act1);
+
+        // 活动已结束未签到 → 我的活动出现「待补签」状态（makeupStatus=null）
+        MvcResult beforeApply = mockMvc.perform(get("/api/my/activities")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk()).andReturn();
+        List<Map<String, Object>> beforeItems = JsonPath.read(body(beforeApply), "$[?(@.activityId == " + activity1 + ")]");
+        assertThat(beforeItems).hasSize(1);
+        assertThat(beforeItems.get(0).get("phase")).isEqualTo("finished");
+        assertThat(beforeItems.get(0).get("enrollStatus")).isEqualTo("enrolled");
+        assertThat(beforeItems.get(0).get("makeupStatus")).isNull();
+
+        // 理由、图片必填
+        mockMvc.perform(post("/api/activities/" + activity1 + "/makeup")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\" \",\"image\":\"/uploads/makeup-proof.png\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("请填写补签理由"));
+        mockMvc.perform(post("/api/activities/" + activity1 + "/makeup")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"现场人多没签上\",\"image\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("请上传到场图片"));
+
+        // 正常提交 → pending
+        mockMvc.perform(post("/api/activities/" + activity1 + "/makeup")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"现场人多没签上\",\"image\":\"/uploads/makeup-proof.png\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.makeupStatus").value("pending"))
+                .andExpect(jsonPath("$.enrollment.makeupStatus").value("pending"))
+                .andExpect(jsonPath("$.enrollment.makeupReason").value("现场人多没签上"))
+                .andExpect(jsonPath("$.enrollment.makeupImage").value("/uploads/makeup-proof.png"));
+        // 重复申请被拒
+        mockMvc.perform(post("/api/activities/" + activity1 + "/makeup")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"再次申请\",\"image\":\"/uploads/makeup-proof.png\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("补签申请已提交，请等待负责人审核"));
+
+        // 学生视角：我的活动 / 活动详情都带 makeupStatus=pending
+        MvcResult pendingMine = mockMvc.perform(get("/api/my/activities")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk()).andReturn();
+        List<Map<String, Object>> pendingItems = JsonPath.read(body(pendingMine), "$[?(@.activityId == " + activity1 + ")]");
+        assertThat(pendingItems).hasSize(1);
+        assertThat(pendingItems.get(0).get("makeupStatus")).isEqualTo("pending");
+        mockMvc.perform(get("/api/activities/" + activity1)
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enrollment.makeupStatus").value("pending"));
+
+        // 负责人可看到申请（含理由/图片/学生）；学生不能看审核列表
+        MvcResult reqResult = mockMvc.perform(get("/api/activities/" + activity1 + "/makeup-requests")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk()).andReturn();
+        List<Map<String, Object>> reqs = JsonPath.read(body(reqResult), "$");
+        assertThat(reqs).hasSize(1);
+        assertThat(reqs.get(0).get("makeupStatus")).isEqualTo("pending");
+        assertThat(reqs.get(0).get("reason")).isEqualTo("现场人多没签上");
+        assertThat(reqs.get(0).get("image")).isEqualTo("/uploads/makeup-proof.png");
+        Map<?, ?> reqUser = (Map<?, ?>) reqs.get(0).get("user");
+        assertThat(reqUser.get("name")).isEqualTo("林晓雨");
+        long enrollmentId1 = ((Number) reqs.get(0).get("enrollmentId")).longValue();
+        mockMvc.perform(get("/api/activities/" + activity1 + "/makeup-requests")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().is4xxClientError());
+
+        // 审核操作非法 → 400
+        mockMvc.perform(post("/api/activities/" + activity1 + "/makeup-requests/" + enrollmentId1 + "/review")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"whatever\"}"))
+                .andExpect(status().isBadRequest());
+
+        // 驳回 → rejected；我的活动 makeupStatus=rejected，enrollStatus 保持 enrolled
+        mockMvc.perform(post("/api/activities/" + activity1 + "/makeup-requests/" + enrollmentId1 + "/review")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"reject\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.makeupStatus").value("rejected"))
+                .andExpect(jsonPath("$.enrollment.status").value("enrolled"));
+        MvcResult rejectedMine = mockMvc.perform(get("/api/my/activities")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk()).andReturn();
+        List<Map<String, Object>> rejectedItems = JsonPath.read(body(rejectedMine), "$[?(@.activityId == " + activity1 + ")]");
+        assertThat(rejectedItems).hasSize(1);
+        assertThat(rejectedItems.get(0).get("makeupStatus")).isEqualTo("rejected");
+        assertThat(rejectedItems.get(0).get("enrollStatus")).isEqualTo("enrolled");
+        // 未通过后不可重新申请
+        mockMvc.perform(post("/api/activities/" + activity1 + "/makeup")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"想再试一次\",\"image\":\"/uploads/makeup-proof.png\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("补签申请未通过，不能重复申请"));
+
+        // ---------- 场景 2：申请 → 负责人通过 → 已补签 → 可评价，并计入签到统计 ----------
+        String title2 = "集成测试补签通过-" + System.currentTimeMillis();
+        String createJson2 = String.format("{\"title\":\"%s\",\"cover\":\"/uploads/cover-01.jpg\","
+                        + "\"intro\":\"补签测试2\",\"content\":\"补签测试2\",\"category\":\"志愿服务\","
+                        + "\"location\":\"补签测试地点\",\"startTime\":\"%s\",\"endTime\":\"%s\","
+                        + "\"signupDeadline\":\"%s\",\"maxParticipants\":10,\"points\":9,"
+                        + "\"needSignin\":true,\"signinCode\":\"7799\"}",
+                title2, TIME.format(start1.plusDays(1)), TIME.format(end1.plusDays(1)), TIME.format(deadline1));
+        MvcResult created2 = mockMvc.perform(post("/api/activities")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson2))
+                .andExpect(status().isOk())
+                .andReturn();
+        long activity2 = ((Number) JsonPath.read(body(created2), "$.id")).longValue();
+        mockMvc.perform(post("/api/activities/" + activity2 + "/enroll")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"remark\":\"补签通过测试报名\"}"))
+                .andExpect(status().isOk());
+        Activity act2 = activityRepository.findById(activity2).orElseThrow();
+        act2.setStartTime(LocalDateTime.now().minusHours(3));
+        act2.setEndTime(LocalDateTime.now().minusHours(1));
+        act2.setSignupDeadline(LocalDateTime.now().minusHours(4));
+        activityRepository.save(act2);
+        mockMvc.perform(post("/api/activities/" + activity2 + "/makeup")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"现场网络不好没签到\",\"image\":\"/uploads/makeup-proof.png\"}"))
+                .andExpect(status().isOk());
+        MvcResult reqResult2 = mockMvc.perform(get("/api/activities/" + activity2 + "/makeup-requests")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk()).andReturn();
+        List<Map<String, Object>> reqs2 = JsonPath.read(body(reqResult2), "$");
+        assertThat(reqs2).hasSize(1);
+        long enrollmentId2 = ((Number) reqs2.get(0).get("enrollmentId")).longValue();
+        mockMvc.perform(post("/api/activities/" + activity2 + "/makeup-requests/" + enrollmentId2 + "/review")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"approve\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.makeupStatus").value("approved"))
+                .andExpect(jsonPath("$.enrollment.status").value("checked_in"))
+                .andExpect(jsonPath("$.enrollment.makeupStatus").value("approved"));
+        // 已补签：我的活动显示 makeupStatus=approved + checked_in
+        MvcResult approvedMine = mockMvc.perform(get("/api/my/activities")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk()).andReturn();
+        List<Map<String, Object>> approvedItems = JsonPath.read(body(approvedMine), "$[?(@.activityId == " + activity2 + ")]");
+        assertThat(approvedItems).hasSize(1);
+        assertThat(approvedItems.get(0).get("makeupStatus")).isEqualTo("approved");
+        assertThat(approvedItems.get(0).get("enrollStatus")).isEqualTo("checked_in");
+        assertThat(approvedItems.get(0).get("evaluated")).isEqualTo(false);
+        // 重复审核被拒
+        mockMvc.perform(post("/api/activities/" + activity2 + "/makeup-requests/" + enrollmentId2 + "/review")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"reject\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("该补签申请已处理，请勿重复操作"));
+        // 通过后可计入签到统计
+        mockMvc.perform(get("/api/activities/" + activity2 + "/statistics")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.signupCount").value(1))
+                .andExpect(jsonPath("$.checkedInCount").value(1))
+                .andExpect(jsonPath("$.rate").value(100));
+        // 通过后活动已结束：可以评价
+        mockMvc.perform(post("/api/activities/" + activity2 + "/evaluate")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"score\":4,\"content\":\"补签通过后可以评价\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.score").value(4));
+        mockMvc.perform(get("/api/activities/" + activity2)
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enrollment.makeupStatus").value("approved"))
+                .andExpect(jsonPath("$.evaluated").value(true));
+    }
+
     // ------------------------------------------------------------------ 删除活动（报名未截止）
 
     @Test

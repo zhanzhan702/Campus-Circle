@@ -68,6 +68,14 @@ public final class Requests {
     public record Checkin(String code) {
     }
 
+    /** 补签申请：补签理由 + 到场图片（均为必填，在服务层校验） */
+    public record MakeupApply(String reason, String image) {
+    }
+
+    /** 补签审核：action = approve / reject */
+    public record MakeupReview(String action) {
+    }
+
     public record Evaluate(@NotNull(message = "请选择评分")
                            @Min(value = 1, message = "评分需为 1-5 分")
                            @Max(value = 5, message = "评分需为 1-5 分")

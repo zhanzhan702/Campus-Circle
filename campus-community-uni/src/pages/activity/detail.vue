@@ -29,6 +29,7 @@
             <view class="tag tag-primary">{{ detail.category }}</view>
             <view class="tag tag-success">+{{ detail.points }} 积分</view>
             <view v-if="detail.needSignin" class="tag tag-warning">需签到</view>
+            <view v-if="makeupStatus === 'approved'" class="tag tag-makeup">已补签</view>
             <view v-if="isManager && detail.signinCode" class="tag tag-danger">签到码 {{ detail.signinCode }}</view>
           </view>
           <view class="count-row">
@@ -159,7 +160,9 @@ const isOwner = computed(() => {
 })
 
 // 学生操作按钮的统一状态机（与「我的活动」列表保持一致）：
-// 报名截止前可取消报名；截止后→签到（未开始/已结束禁用）；签到后→评价（未结束禁用）；已评价→已评价
+// 报名截止前取消报名 → 截止后签到（未开始禁用）→ 签到后评价（未结束禁用）→ 已评价；活动结束后未签到 → 待补签 → 补签审核中 → 已补签/未参与
+const makeupStatus = computed(() => (detail.value && detail.value.enrollment && detail.value.enrollment.makeupStatus) || '')
+
 const studentAction = computed(() => {
   const d = detail.value
   if (!d || isOwner.value) return { type: 'none', text: '', cls: 'btn-plain', disabled: true }
@@ -168,6 +171,7 @@ const studentAction = computed(() => {
   const end = parseTime(d.endTime)
   const deadline = parseTime(d.signupDeadline)
   const status = d.enrollment ? d.enrollment.status : ''
+  const makeup = d.enrollment ? d.enrollment.makeupStatus : ''
   if (status === 'checked_in') {
     if (d.evaluated) return { type: 'none', text: '已评价', cls: 'btn-plain', disabled: true }
     if (now < end) return { type: 'evaluate', text: '去评价', cls: 'btn-primary', disabled: true }
@@ -178,7 +182,9 @@ const studentAction = computed(() => {
     if (!d.needSignin) return { type: 'none', text: '已报名', cls: 'btn-plain', disabled: true }
     if (now < start) return { type: 'signin', text: '去签到', cls: 'btn-primary', disabled: true }
     if (now <= end) return { type: 'signin', text: '去签到', cls: 'btn-primary', disabled: false }
-    return { type: 'none', text: '已结束', cls: 'btn-plain', disabled: true }
+    if (makeup === 'pending') return { type: 'none', text: '补签审核中', cls: 'btn-plain', disabled: true }
+    if (makeup === 'rejected') return { type: 'none', text: '未参与', cls: 'btn-plain', disabled: true }
+    return { type: 'makeup', text: '待补签', cls: 'btn-warning', disabled: false }
   }
   if (d.displayStatus === 'signup') return { type: 'signup', text: '立即报名', cls: 'btn-primary', disabled: false }
   if (d.displayStatus === 'ongoing') return { type: 'none', text: '报名已截止', cls: 'btn-plain', disabled: true }
@@ -192,6 +198,7 @@ function handleStudentAction() {
   else if (action.type === 'cancel') cancelEnroll()
   else if (action.type === 'signin') goSignin()
   else if (action.type === 'evaluate') goEvaluate()
+  else if (action.type === 'makeup') goMakeup()
 }
 
 onLoad((options) => {
@@ -235,6 +242,10 @@ function goSignin() {
 
 function goEvaluate() {
   uni.navigateTo({ url: '/pages/activity/evaluate?id=' + id.value })
+}
+
+function goMakeup() {
+  uni.navigateTo({ url: '/pages/activity/makeup?id=' + id.value })
 }
 
 function goManage() {
@@ -377,4 +388,6 @@ function previewImage(index) {
   .cover-wrap { height: auto; }
   .cover { height: auto; aspect-ratio: 750 / 420; }
 }
+
+.tag-makeup { background-color: #e9f8ee; color: #16a34a; }
 </style>

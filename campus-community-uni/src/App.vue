@@ -92,6 +92,7 @@ page {
 .btn-ghost { background-color: var(--c-primary-light); color: var(--c-primary); }
 .btn-plain { background-color: #f3f5f9; color: var(--c-text-2); }
 .btn-danger { background-color: var(--c-danger-light); color: var(--c-danger); }
+.btn-warning { background-color: #fff3e0; color: #d97706; font-weight: 600; }
 .btn-sm { height: 64rpx; border-radius: 32rpx; font-size: 25rpx; padding: 0 28rpx; }
 .btn-block { width: 100%; }
 .btn-disabled { opacity: 0.5; }
@@ -159,6 +160,7 @@ page {
   uni-page[data-page="pages/activity/signup"] uni-page-body,
   uni-page[data-page="pages/activity/signin"] uni-page-body,
   uni-page[data-page="pages/activity/evaluate"] uni-page-body,
+  uni-page[data-page="pages/activity/makeup"] uni-page-body,
   uni-page[data-page="pages/user/edit"] uni-page-body { max-width: 640px; }
 
   /* 桌面端内容区留白更宽 */
