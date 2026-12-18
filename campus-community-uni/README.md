@@ -114,7 +114,7 @@ npm run build:mp-weixin
 
 `npm run dev` 启动后终端会自动打印「校园圈 · 手机 / 局域网访问」提示框，列出本机真实网卡的手机访问地址（如 `http://172.27.221.39:5181`）：由 `vite.config.js` 的 `lanInfoPlugin` 在 Vite 监听就绪时读取 `os.networkInterfaces()` 生成（跳过 WSL / Hyper-V / VMware 等虚拟网卡与 169.254 链接本地地址），端口取实际监听端口，并提示接口自动指向同 IP 的 3100。
 
-`vite.config.js` 已设置 `server.host: true`（监听所有网卡：5181）。手机与电脑连同一 Wi-Fi 后，浏览器打开 `http://<电脑IP>:5181` 即可；`<电脑IP>` 也可在项目根目录双击 `局域网访问.bat` 查看。若手机打不开，需允许 Windows 防火墙放行 node 的 5181 入站与 java 的 3100 入站（管理员终端运行 `局域网访问.bat -Firewall`，仅专用网络）。
+`vite.config.js` 已设置 `server.host: true`（监听所有网卡：5181）。手机与电脑连同一 Wi-Fi 后，浏览器打开 `http://<电脑IP>:5181` 即可；手机地址以 `npm run dev` 终端提示框为准。若手机打不开，需允许 Windows 防火墙放行 node 的 5181 入站与 java 的 3100 入站（管理员 PowerShell：`New-NetFirewallRule -DisplayName "校园圈 5181/3100" -Direction Inbound -Protocol TCP -LocalPort 5181,3100 -Action Allow -Profile Private`）。
 
 ## 五、演示账号（密码均 `123456`）
 

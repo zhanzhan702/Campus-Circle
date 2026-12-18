@@ -59,9 +59,9 @@ npm run dev        # 等价于 npm run dev:h5；终端会打印手机局域网�
 ### 手机 / 局域网访问（同一 Wi-Fi）
 
 1. 电脑与手机连接**同一个 Wi-Fi / 热点**，保持后端 3100 与前端 5181 运行（双击 `启动演示.bat` 或执行上面的两条命令）；
-2. 双击 **`局域网访问.bat`**（或运行 `powershell -ExecutionPolicy Bypass -File .\局域网访问.ps1`）查看本机局域网 IP 和手机访问地址；也可用 `ipconfig` 查看 IPv4 地址；
+2. 启动前端（`npm run dev`）后终端会自动打印「校园圈 · 手机 / 局域网访问」提示框，给出手机访问地址；也可用 `ipconfig` 查看本机 IPv4 地址；
 3. 手机浏览器打开 **`http://<电脑IP>:5181`**（例如 `http://192.168.1.23:5181`），用演示账号登录即可。前端 `config.js` 会按页面主机名自动把接口与图片指向 `http://<电脑IP>:3100`，**无需修改代码**；`npm run dev` / `npm run dev:h5` 启动时终端也会自动打印「手机浏览器打开 http://<电脑IP>:5181」的提示框（`vite.config.js` 的 `lanInfoPlugin` 读取本机网卡，自动跳过 WSL / Hyper-V 等虚拟网卡）；
-4. 手机打不开时：确认手机/电脑没有 VPN 或代理、路由器未开启「AP 隔离/客户端隔离」，并允许 Windows 防火墙放行 5181/3100 —— 以管理员身份运行终端，执行 `.\局域网访问.bat -Firewall`（仅对专用网络添加入站规则）；
+4. 手机打不开时：确认手机/电脑没有 VPN 或代理、路由器未开启「AP 隔离/客户端隔离」，并允许 Windows 防火墙放行 5181/3100 —— 管理员 PowerShell 执行：`New-NetFirewallRule -DisplayName "校园圈 5181/3100" -Direction Inbound -Protocol TCP -LocalPort 5181,3100 -Action Allow -Profile Private`（仅对专用网络生效）；
 5. 需要显式指定后端地址时，可设置环境变量 `VITE_API_BASE=http://<IP>:3100` 后再启动前端（优先级最高）。
 
 > 手机不能用 `http://localhost:5181`（localhost 指手机自己），必须用电脑的局域网 IP；后端 CORS 已允许任意来源，鉴权走 `Authorization: Bearer` 头，不依赖 Cookie。
@@ -157,7 +157,6 @@ npm run dev        # 等价于 npm run dev:h5；终端会打印手机局域网�
 ├── 期末项目提交_傅展鹏_3242508217.zip  # 课程提交包
 ├── .gitignore / .gitattributes    # Git 忽略规则与文本/二进制属性
 ├── 启动演示.ps1 / 启动演示.bat      # 一键启动后端 + 前端
-├── 局域网访问.ps1 / .bat、lan-info.ps1  # 显示手机访问地址、自测连通、可选添加防火墙规则
 ├── 答辩材料/                     # 答辩准备资料（本地，已加入 .gitignore，不入库）
 │   ├── 答辩手册.md、答辩问答.md     # 讲稿、演示脚本、问答
 │   ├── 评分表九问应答.md           # 评分表九问的回答话术
@@ -235,7 +234,7 @@ npm run build:mp-weixin
 4. **重置数据**：停后端 → `DROP DATABASE campus_community;` → 重启后端（自动重建并重新播种）。
 5. **端口被占用**：后端端口在 `campus-server/src/main/resources/application.yml`，前端在 `campus-community-uni/vite.config.js`。
 6. **H5 与小程序差异**：小程序端需在开发者工具中勾选「不校验合法域名」，或配置 request 合法域名。
-7. **手机连不上**：确认手机与电脑同一 Wi-Fi，用 `局域网访问.bat` 显示的 `http://<电脑IP>:5181` 访问；不要用 localhost；防火墙/AP 隔离的处理见上文「手机 / 局域网访问」。
+7. **手机连不上**：确认手机与电脑同一 Wi-Fi，用 `npm run dev` 终端提示框中的 `http://<电脑IP>:5181` 访问；不要用 localhost；防火墙/AP 隔离的处理见上文「手机 / 局域网访问」。
 
 ---
 
@@ -258,8 +257,9 @@ npm run build:mp-weixin
 | 11  | `feat(config): H5 局域网访问自动匹配后端地址…`                     | config.js 按页面主机名推导 BASE_URL、局域网访问脚本与文档                                    |
 | 12  | `feat(realtime): 私信与系统通知 WebSocket 实时推送…`                | `/ws` 端点与握手 JWT 鉴权、事务提交后推送、前端实时 store 与断线重连、集成与双浏览器测试      |
 | 13  | `chore(dev): npm run dev 启动时自动打印局域网手机访问地址…`          | `vite.config.js` lanInfoPlugin（跳过虚拟网卡）、package.json 增加 `dev` 脚本、文档        |
+| 14  | `chore(cleanup): 删除局域网访问脚本，统一用 npm run dev 提示…`      | 删除 局域网访问.ps1/.bat、lan-info.ps1 及文档引用（保留 config.js 自动 BASE_URL）       |
 
-- **版本标签**：`v1.0.0`（答辩交付版本）、`v1.1.0`（删除活动功能版本）、`v1.2.0`（活动点赞版本）、`v1.2.1`（手机局域网访问版本）、`v1.3.0`（WebSocket 实时推送版本）、`v1.3.1`（npm run dev 局域网地址提示）；`git tag -l` 可查看
+- **版本标签**：`v1.0.0`（答辩交付版本）、`v1.1.0`（删除活动功能版本）、`v1.2.0`（活动点赞版本）、`v1.2.1`（手机局域网访问版本）、`v1.3.0`（WebSocket 实时推送版本）、`v1.3.1`（npm run dev 局域网地址提示）、`v1.3.2`（清理冗余局域网脚本）；`git tag -l` 可查看
 - **忽略规则**：`node_modules/`、`dist/`、`target/`（含 jar）、`_video/frames/`（录制中间帧）、`_shots*/`（调试截图）、`_archive_旧排序项目/`、**`答辩材料/`（个人答辩准备资料）**、提交包 zip、本地日志与临时脚本均不入库；
   保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪约 303 个文件、约 19 MB。
 - 常用命令：

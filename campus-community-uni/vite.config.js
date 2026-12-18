@@ -39,7 +39,7 @@ function lanInfoPlugin() {
         }
         console.log(`  │ 本机浏览器打开： ${protocol}://localhost:${port}`)
         console.log('  │ 手机打不开：关闭 VPN/代理、确认路由器未开 AP 隔离，并放行 Windows 防火墙 5181/3100')
-        console.log('  │ 更多说明见 README「手机 / 局域网访问」；Windows 下也可双击 局域网访问.bat 查看')
+        console.log('  │ 更多说明见 README「手机 / 局域网访问」')
         console.log('  └──────────────────────────────────────────────────────────────────────')
         console.log('')
       }
