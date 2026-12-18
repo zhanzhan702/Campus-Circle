@@ -58,6 +58,8 @@
         </scroll-view>
       </view>
 
+      <view class="home-layout">
+      <view class="home-side">
       <!-- 活动推荐 -->
       <view v-if="activities.length" class="recommend-wrap">
         <view class="section-row">
@@ -78,6 +80,9 @@
         </view>
       </view>
 
+      </view>
+
+      <view class="home-main">
       <!-- 动态列表 -->
       <view class="feed-head">
         <text class="section-title">校园动态</text>
@@ -119,6 +124,9 @@
           @click="loadMore"
         ></so-load-more>
       </template>
+
+      </view>
+      </view>
 
       <view class="page-bottom-space"></view>
     </view>
@@ -365,4 +373,18 @@ onShareAppMessage(() => ({
 }
 .sort-chip.active { background-color: #eaf1ff; color: #3b6ef6; font-weight: 600; }
 .empty-wrap { background-color: #fff; border-radius: 24rpx; margin-bottom: 20rpx; }
+
+/* ============ 桌面端（≥960px）：主信息流 + 侧栏两栏布局 ============ */
+@media screen and (min-width: 960px) {
+  .home-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 24px; align-items: start; }
+  .home-main { grid-column: 1; grid-row: 1; min-width: 0; }
+  .home-side { grid-column: 2; grid-row: 1; min-width: 0; }
+  .banner-swiper { height: 220px; border-radius: 22px; }
+  .banner-image { height: 220px; }
+  .recommend-wrap { margin-bottom: 0; }
+  .feed-head { margin-top: 0; }
+  .activity-mini { padding: 14px; }
+  .mini-cover { width: 96px; height: 68px; }
+  .topic-wrap { margin-bottom: 18px; }
+}
 </style>

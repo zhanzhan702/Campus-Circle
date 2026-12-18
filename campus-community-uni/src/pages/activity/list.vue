@@ -53,12 +53,14 @@
       <skeleton-list v-if="showSkeleton" :rows="3"></skeleton-list>
 
       <template v-else>
-        <activity-card
-          v-for="item in activity.list"
-          :key="item.id"
-          :activity="item"
-          @click="openDetail"
-        ></activity-card>
+        <view v-if="activity.list.length" class="activity-grid">
+          <activity-card
+            v-for="item in activity.list"
+            :key="item.id"
+            :activity="item"
+            @click="openDetail"
+          ></activity-card>
+        </view>
 
         <view v-if="!activity.list.length" class="empty-wrap">
           <empty-state icon="📅" title="没有找到活动" desc="换个分类或关键词试试"></empty-state>

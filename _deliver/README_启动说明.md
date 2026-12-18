@@ -52,7 +52,7 @@ npm run dev        # 等价 npm run dev:h5；启动后终端自动打印手机�
 ```
 
 浏览器打开 **http://localhost:5181**。H5 已配置 hash 路由，可直接访问
-`http://localhost:5181/#/pages/login/login`。
+`http://localhost:5181/#/pages/login/login`。窗口宽度 ≥960px 时自动切换桌面端版式（居中版心、首页两栏、活动两列卡片、居中底部导航坞）；手机端或窄窗口保持原单栏布局。
 
 后端地址由 `src/common/config.js` 的 `resolveBaseUrl()` 决定：H5 页面按当前访问主机名自动拼出 `http://<主机名>:3100`（本机 `localhost:5181` → `localhost:3100`；手机 `http://<电脑IP>:5181` → `http://<电脑IP>:3100`），也可用环境变量 `VITE_API_BASE` 显式覆盖；小程序等非 H5 环境回退 `http://localhost:3100`。
 

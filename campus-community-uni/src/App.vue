@@ -122,4 +122,85 @@ page {
 
 /* 数字 / 时间 */
 .mono { font-family: 'JetBrains Mono', 'Consolas', monospace; }
+
+/* ============ 响应式：桌面端（≥960px），手机端保持原有布局 ============ */
+@media screen and (min-width: 960px) {
+  html, body { background-color: #e9edf6; }
+
+  /* 页面整体收拢为居中版心，不再把 750rpx 的移动端布局横向拉满整个屏幕 */
+  uni-page-body { max-width: 1120px; margin-left: auto; margin-right: auto; box-shadow: 0 0 60px rgba(31, 41, 55, 0.06); }
+  uni-page[data-page="pages/index/index"] uni-page-body { max-width: 1200px; }
+  uni-page[data-page="pages/activity/list"] uni-page-body { max-width: 1120px; }
+  uni-page[data-page="pages/login/login"] uni-page-body { max-width: 780px; }
+
+  uni-page[data-page="pages/admin/notices"] uni-page-body,
+  uni-page[data-page="pages/admin/review"] uni-page-body,
+  uni-page[data-page="pages/admin/users"] uni-page-body,
+  uni-page[data-page="pages/teacher/activity-manage"] uni-page-body { max-width: 1000px; }
+
+  uni-page[data-page="pages/mine/mine"] uni-page-body,
+  uni-page[data-page="pages/post/detail"] uni-page-body,
+  uni-page[data-page="pages/message/chat"] uni-page-body,
+  uni-page[data-page="pages/message/list"] uni-page-body,
+  uni-page[data-page="pages/notice/list"] uni-page-body,
+  uni-page[data-page="pages/topic/topic"] uni-page-body,
+  uni-page[data-page="pages/user/home"] uni-page-body,
+  uni-page[data-page="pages/activity/detail"] uni-page-body,
+  uni-page[data-page="pages/mine/favorites"] uni-page-body,
+  uni-page[data-page="pages/mine/enrollments"] uni-page-body { max-width: 900px; }
+
+  uni-page[data-page="pages/mine/posts"] uni-page-body,
+  uni-page[data-page="pages/mine/evaluations"] uni-page-body,
+  uni-page[data-page="pages/publish/publish"] uni-page-body { max-width: 860px; }
+
+  uni-page[data-page="pages/teacher/activity-edit"] uni-page-body,
+  uni-page[data-page="pages/about/about"] uni-page-body { max-width: 780px; }
+
+  uni-page[data-page="pages/register/register"] uni-page-body,
+  uni-page[data-page="pages/activity/signup"] uni-page-body,
+  uni-page[data-page="pages/activity/signin"] uni-page-body,
+  uni-page[data-page="pages/activity/evaluate"] uni-page-body,
+  uni-page[data-page="pages/user/edit"] uni-page-body { max-width: 640px; }
+
+  /* 桌面端内容区留白更宽 */
+  .content { padding-left: 28px !important; padding-right: 28px !important; padding-top: 22px !important; }
+
+  /* 底部 tabBar：窄屏仍贴底全宽；桌面端收拢为居中的底部导航坞 */
+  uni-tabbar.uni-tabbar-bottom .uni-tabbar {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%);
+    width: min(760px, calc(100vw - 48px)) !important;
+    border-radius: 24px 24px 0 0 !important;
+    box-shadow: 0 -10px 34px rgba(31, 41, 55, 0.14);
+    overflow: hidden;
+  }
+
+  /* 底部弹层在桌面端限宽居中 */
+  .so-popup-panel.panel-bottom {
+    max-width: 680px;
+    margin: 0 auto;
+    border-radius: 24px 24px 0 0;
+    overflow: hidden;
+  }
+
+  /* 活动详情 / 动态详情的固定底栏：与 900px 版心对齐，而不是铺满整屏 */
+  uni-page[data-page="pages/activity/detail"] .bottom-bar,
+  uni-page[data-page="pages/post/detail"] .bottom-bar {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 900px;
+    box-sizing: border-box;
+  }
+}
+
+/* 桌面端活动列表：两列卡片栅格（活动卡片组件在子组件内，用全局规则覆盖高度） */
+@media screen and (min-width: 960px) {
+  .activity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }
+  .activity-grid .activity-card { margin-bottom: 0 !important; }
+  .activity-grid .cover-wrap { height: 210px !important; }
+  .activity-grid .cover { height: 210px !important; }
+}
 </style>

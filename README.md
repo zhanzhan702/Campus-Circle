@@ -138,6 +138,8 @@ npm run dev        # 等价于 npm run dev:h5；终端会打印手机局域网�
 
 **实时推送**：私信与系统通知通过原生 WebSocket 实时送达（`ws://<host>:3100/ws?token=<JWT>`；25 秒心跳、断线指数退避重连、事务提交后推送），现有 REST 接口全部保留作为首屏/翻页/已读与离线兜底。
 
+**响应式布局**：手机端保持原 750rpx 单栏布局；桌面端（≥960px）自动切换：版心居中（默认 1120px，首页 1200px、登录 780px、详情/消息 900px、表单 640/780px），首页信息流 + 侧栏两栏，活动列表两列卡片；底部 tabBar 收拢为居中导航坞，固定底栏 / 底部弹层与版心同宽对齐。
+
 **后端接口分组**：`/api/auth`、`/api/users`、`/api/posts`、`/api/topics`、`/api/activities`、
 `/api/messages`、`/api/notifications`、`/api/announcements`、`/api/admin`、`/api/my`、`/api/home`、`/api/upload`。
 
@@ -183,6 +185,7 @@ npm run dev        # 等价于 npm run dev:h5；终端会打印手机局域网�
 | 活动删除专项      | CDP 端到端 + 接口/数据库断言          | **14 / 14 通过**（删除权限、级联清理、取消通知、学生端 404）                       |
 | 活动点赞专项      | CDP 端到端 + 接口断言                 | **6 / 6 通过**（点赞/取消切换、数量同步、列表卡片点赞数、底栏布局） |
 | WebSocket 实时推送 | CDP 双浏览器 + 接口断言               | **12 / 12 通过**（私信实时、通知实时、未读红点、无轮询、无重复） |
+| 响应式布局专项    | CDP 1440 / 1024 / 390 三档视口          | **16 / 16 通过**（版心宽度、首页两栏、活动两列、底栏对齐、tabBar 导航坞、手机端单栏无回归） |
 | H5 构建           | `npm run build:h5`                    | 成功                                                                               |
 | 微信小程序构建    | `npm run build:mp-weixin`             | 成功（27 个页面均生成 wxml，可导入微信开发者工具）                                 |
 | 报告一致性        | 渲染 PDF 后核对                       | 目录页码与正文 **0 处不一致**                                                      |
@@ -258,10 +261,11 @@ npm run build:mp-weixin
 | 12  | `feat(realtime): 私信与系统通知 WebSocket 实时推送…`                | `/ws` 端点与握手 JWT 鉴权、事务提交后推送、前端实时 store 与断线重连、集成与双浏览器测试      |
 | 13  | `chore(dev): npm run dev 启动时自动打印局域网手机访问地址…`          | `vite.config.js` lanInfoPlugin（跳过虚拟网卡）、package.json 增加 `dev` 脚本、文档        |
 | 14  | `chore(cleanup): 删除局域网访问脚本，统一用 npm run dev 提示…`      | 删除 局域网访问.ps1/.bat、lan-info.ps1 及文档引用（保留 config.js 自动 BASE_URL）       |
+| 15  | `feat(ui): 全局响应式布局（桌面端版心/双栏/导航坞）…`               | App.vue 桌面端规则、首页两栏、活动列表两列、底部栏/弹层对齐、响应式验证与截图            |
 
-- **版本标签**：`v1.0.0`（答辩交付版本）、`v1.1.0`（删除活动功能版本）、`v1.2.0`（活动点赞版本）、`v1.2.1`（手机局域网访问版本）、`v1.3.0`（WebSocket 实时推送版本）、`v1.3.1`（npm run dev 局域网地址提示）、`v1.3.2`（清理冗余局域网脚本）；`git tag -l` 可查看
+- **版本标签**：`v1.0.0`（答辩交付版本）、`v1.1.0`（删除活动功能版本）、`v1.2.0`（活动点赞版本）、`v1.2.1`（手机局域网访问版本）、`v1.3.0`（WebSocket 实时推送版本）、`v1.3.1`（npm run dev 局域网地址提示）、`v1.3.2`（清理冗余局域网脚本）、`v1.4.0`（全局响应式布局）；`git tag -l` 可查看
 - **忽略规则**：`node_modules/`、`dist/`、`target/`（含 jar）、`_video/frames/`（录制中间帧）、`_shots*/`（调试截图）、`_archive_旧排序项目/`、**`答辩材料/`（个人答辩准备资料）**、提交包 zip、本地日志与临时脚本均不入库；
-  保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪约 303 个文件、约 19 MB。
+  保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪约 306 个文件、约 20 MB。
 - 常用命令：
 
 ```bash
