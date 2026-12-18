@@ -72,7 +72,7 @@ campus-server/
 ```powershell
 cd "D:\Code\vite\期末项目考核\campus-server"
 
-# 1) 测试（14 个用例：JwtUtil 6 个 + MockMvc/H2 集成 8 个）
+# 1) 测试（16 个用例：JwtUtil 6 个 + MockMvc/H2 集成 8 个 + WebSocket 集成 2 个）
 & "D:\maven-3.9.15\apache-maven-3.9.15\bin\mvn.cmd" -q -DskipTests=false test
 
 # 2) 打包
@@ -109,7 +109,8 @@ java -Dfile.encoding=UTF-8 -jar target\campus-server.jar
 - 除登录/注册与 `/uploads/**` 外，所有 `/api/**` 需要 `Authorization: Bearer <jwt>`；
 - 学生访问 `/api/admin/**` 返回 403；被禁用账号登录返回 403；
 - `DELETE /api/activities/{id}`：仅活动创建教师或管理员可调用，且要求报名未截止、活动未结束；删除时级联清理报名、评价、收藏、点赞与指向该活动的旧通知，并给已报名学生写「活动已取消」通知；不满足条件返回 400/403/404；
-- `POST /api/activities/{id}/like`：切换当前用户对活动的点赞，返回 `{liked, likeCount}`；活动列表/详情均返回 `likeCount`，详情额外返回 `liked`（同 likes 表 `target_type=activity`）。
+- `POST /api/activities/{id}/like`：切换当前用户对活动的点赞，返回 `{liked, likeCount}`；活动列表/详情均返回 `likeCount`，详情额外返回 `liked`（同 likes 表 `target_type=activity`）；
+- `/ws?token=<JWT>`：原生 WebSocket 实时推送（握手 JWT 鉴权；事件 `connected` / `message` / `notification` / `unread` / `pong`，事务提交后推送，离线由 REST 兜底；协议见 API.md 第 13 节）。
 
 ## 七、验收脚本
 
@@ -122,7 +123,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1
 报名→签到（signinCode）→评价→积分、私信未读 +1、通知已读、图片上传与 `/uploads/**` 静态访问、
 管理员统计、CORS 等。最近一次结果：**PASS 60 / FAIL 0**（见 `scripts/verify-report.txt`）。
 
-另执行 `mvn test`：**14 / 14 通过**（JUnit 5 + MockMvc + H2；其中集成测试 8 个，含活动删除、级联清理与活动点赞）。
+另执行 `mvn test`：**16 / 16 通过**（JUnit 5 + MockMvc + H2 + JDK WebSocket 客户端；集成测试含活动删除、级联清理、活动点赞、WebSocket 握手鉴权与实时推送）。
 
 ## 八、常见问题
 

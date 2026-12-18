@@ -66,6 +66,7 @@ import { imageUrl, relativeTime } from '@/common/format'
 import { useAuthStore } from '@/stores/auth'
 import { useMessageStore } from '@/stores/message'
 import { useUiStore } from '@/stores/ui'
+import { onSocketEvent } from '@/utils/socket'
 
 const auth = useAuthStore()
 const message = useMessageStore()
@@ -79,14 +80,19 @@ const content = ref('')
 const scrollTarget = ref('')
 const pickerVisible = ref(false)
 const activityOptions = ref([])
-let timer = null
+let offSocketMessage = null
+let offSocketOpen = null
 
 onLoad((options) => {
   conversationId.value = Number(options.id || 0)
   otherName.value = options.name ? decodeURIComponent(options.name) : '同学'
   loadMessages()
   loadConversationsForColor()
-  timer = setInterval(loadMessages, 6000)
+  // WebSocket 实时推送：对方发来消息立即追加；重连成功后重新拉一次补齐断线期间的消息
+  offSocketMessage = onSocketEvent('message', onSocketMessage)
+  offSocketOpen = onSocketEvent('open', () => {
+    if (conversationId.value) loadMessages()
+  })
 })
 
 onShow(() => {
@@ -94,8 +100,22 @@ onShow(() => {
 })
 
 onUnmounted(() => {
-  if (timer) clearInterval(timer)
+  if (offSocketMessage) offSocketMessage()
+  if (offSocketOpen) offSocketOpen()
 })
+
+function onSocketMessage(data) {
+  if (!data || Number(data.conversationId) !== Number(conversationId.value)) return
+  const incoming = data.message
+  if (incoming && incoming.id && !messages.value.some((item) => item.id === incoming.id)) {
+    messages.value = messages.value.concat([incoming])
+    nextTick(() => {
+      scrollTarget.value = 'msg-' + incoming.id
+    })
+  }
+  // GET messages 会把该会话标记已读，后端随后推送 unread 事件同步未读红点
+  loadMessages()
+}
 
 async function loadConversationsForColor() {
   try {
@@ -122,7 +142,7 @@ async function loadMessages() {
       if (newList.length) scrollTarget.value = 'msg-' + newList[newList.length - 1].id
     }
   } catch (e) {
-    /* 忽略轮询错误 */
+    /* 忽略加载错误 */
   }
 }
 

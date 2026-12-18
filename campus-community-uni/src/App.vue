@@ -10,6 +10,7 @@ onLaunch(() => {
     // 启动时同步一次未读数（私信 + 通知），用于 tabBar 红点
     const message = useMessageStore()
     message.refreshUnread().catch(() => {})
+    message.initSocket()
   }
   console.log('[校园圈] 应用启动，登录态：', auth.isLoggedIn ? auth.user.name : '未登录')
 })
@@ -17,7 +18,9 @@ onLaunch(() => {
 onShow(() => {
   const auth = useAuthStore()
   if (auth.isLoggedIn) {
-    useMessageStore().refreshUnread().catch(() => {})
+    const message = useMessageStore()
+    message.refreshUnread().catch(() => {})
+    message.initSocket()
   }
 })
 </script>

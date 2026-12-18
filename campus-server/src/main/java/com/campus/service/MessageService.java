@@ -34,13 +34,16 @@ public class MessageService {
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
+    private final RealtimePushService realtimePushService;
 
     public MessageService(ConversationRepository conversationRepository,
                           MessageRepository messageRepository,
-                          UserRepository userRepository) {
+                          UserRepository userRepository,
+                          RealtimePushService realtimePushService) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
+        this.realtimePushService = realtimePushService;
     }
 
     @Transactional(readOnly = true)
@@ -78,6 +81,8 @@ public class MessageService {
             conversation.setUnreadB(0);
         }
         conversationRepository.save(conversation);
+        // 打开会话即已读：让同一用户的其他标签页同步红点（事务提交后推送）
+        realtimePushService.unreadChanged(loginUser.id());
         int safePage = Math.max(1, page);
         int safeSize = Math.min(Math.max(1, pageSize), 100);
         Pageable pageable = PageRequest.of(safePage - 1, safeSize);
@@ -123,6 +128,8 @@ public class MessageService {
             conversation.setUnreadA(nvl(conversation.getUnreadA()) + 1);
         }
         conversationRepository.save(conversation);
+        // 事务提交后把新消息实时推给接收方（离线则由前端下次拉取兜底）
+        realtimePushService.messageCreated(toUserId, message);
         return Dtos.message(message, loginUser.id());
     }
 

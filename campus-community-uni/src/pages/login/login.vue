@@ -104,12 +104,14 @@ async function handleLogin() {
   try {
     await auth.login(account.value.trim(), password.value)
     useMessageStore().refreshUnread().catch(() => {})
+    useMessageStore().initSocket()
     uni.showToast({ title: '欢迎回来，' + auth.name, icon: 'none' })
     setTimeout(() => {
       uni.switchTab({ url: '/pages/index/index' })
     }, 300)
   } catch (err) {
     // 错误信息已写入 auth.lastError
+    console.error('[login] 登录异常', err)
   }
 }
 </script>

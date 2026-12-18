@@ -73,6 +73,7 @@ async function handleRegister() {
   try {
     await auth.register({ ...form })
     useMessageStore().refreshUnread().catch(() => {})
+    useMessageStore().initSocket()
     uni.showToast({ title: '注册成功', icon: 'success' })
     setTimeout(() => uni.switchTab({ url: '/pages/index/index' }), 400)
   } catch (err) {

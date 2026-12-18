@@ -28,10 +28,13 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final RealtimePushService realtimePushService;
 
-    public NotificationService(NotificationRepository notificationRepository, UserRepository userRepository) {
+    public NotificationService(NotificationRepository notificationRepository, UserRepository userRepository,
+                               RealtimePushService realtimePushService) {
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
+        this.realtimePushService = realtimePushService;
     }
 
     @Transactional(readOnly = true)
@@ -60,12 +63,14 @@ public class NotificationService {
         }
         notification.setReadFlag(true);
         notificationRepository.save(notification);
+        realtimePushService.unreadChanged(notification.getUserId());
         return Results.of("success", true, "id", notification.getId());
     }
 
     @Transactional
     public Map<String, Object> markAllRead(LoginUser loginUser) {
         int updated = notificationRepository.markAllRead(loginUser.id());
+        realtimePushService.unreadChanged(loginUser.id());
         return Results.of("success", true, "count", updated);
     }
 
@@ -82,6 +87,8 @@ public class NotificationService {
         notification.setReadFlag(false);
         notification.setCreateTime(LocalDateTime.now());
         notificationRepository.save(notification);
+        // 事务提交后实时推送（各业务调用点无需改动）
+        realtimePushService.notificationCreated(userId, notification);
     }
 
     /** 管理员批量发通知：target = all / role / user */
@@ -120,6 +127,7 @@ public class NotificationService {
             list.add(notification);
         }
         notificationRepository.saveAll(list);
+        realtimePushService.notificationsCreated(list);
         return list.size();
     }
 }

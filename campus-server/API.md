@@ -245,3 +245,43 @@
 - 启动：`java -jar target/campus-server.jar`（或 `mvn spring-boot:run`），端口 **3100**；
   上传目录为工程根目录 `uploads/`，通过 `/uploads/**` 静态访问；`/api/upload` 仅接收 jpg/png/webp/gif 且 ≤5MB。
 
+---
+
+## 13. WebSocket 实时推送 `/ws`
+
+私信与系统通知在业务事务提交后，通过原生 WebSocket 推送给在线用户。推送是「尽力而为」的增强通道：离线或断开时消息/通知已写入数据库，前端仍通过现有 REST 接口在进入页面、下拉刷新或重连后拉取（现有 53 个 REST 接口与返回结构不变）。
+
+**连接**
+
+- 地址：`ws://<host>:3100/ws?token=<JWT>`（非浏览器客户端也可用 `Authorization: Bearer <jwt>` 请求头）
+- 握手由 `JwtHandshakeInterceptor` 复用 `JwtUtil` 校验 token：无 token / 无效 / 用户被禁用 → 握手返回 HTTP 401；通过后 attributes 写入 `userId`
+- 同账号多个标签页/设备可同时在线，每个连接都会收到事件
+
+**客户端 → 服务端**
+
+| 消息 | 说明 |
+| --- | --- |
+| `{"type":"ping"}` | 心跳（前端每 25 秒发送一次），服务端回 `{"type":"pong","time":"..."}` |
+
+**服务端 → 客户端**
+
+| type | 字段 | 触发时机 |
+| --- | --- | --- |
+| `connected` | `userId, unreadMessages, unreadNotifications, time` | 连接建立后立即下发一次，前端用于校准未读数 |
+| `message` | `conversationId, message{id,conversationId,fromUserId,toUserId,content,type,extra,isRead,createTime,isMine}, unreadMessages, unreadNotifications, time` | 对方发送私信，事务提交后推给接收方（`isMine=false`） |
+| `notification` | `notification{id,type,title,content,refType,refId,isRead,createTime}, unreadMessages, unreadNotifications, time` | 任意业务写入通知后推给接收者（报名成功、签到成功、评论、审核结果、活动取消、管理员群发等） |
+| `unread` | `unreadMessages, unreadNotifications, time` | 打开会话标记已读、通知标记已读/全部已读后推给同一用户（其他标签页红点同步） |
+| `pong` | `time` | 回应客户端 ping |
+
+**示例**
+
+```json
+{"type":"notification","notification":{"id":58,"type":"activity","title":"报名成功","content":"你已成功报名「…」…","refType":"activity","refId":51,"isRead":false,"createTime":"2026-12-18 19:30:22"},"unreadMessages":0,"unreadNotifications":12,"time":"2026-12-18 19:30:22"}
+```
+
+**行为约定**
+
+- 事件在 `TransactionSynchronization.afterCommit` 中推送（避免事务回滚但消息已发出）；推送失败只记日志，不影响 REST 响应；
+- 服务端单实例内存维护 `userId → Set<WebSocketSession>`（`SocketSessionRegistry`），发送时对 session 加锁；断连/异常自动移除；
+- 前端登录后 / App 启动时连接，退出登录或 401 时关闭；断线 1.5s→30s 指数退避重连，重连成功后收到新的 `connected` 校准未读；`onShow`/进入页面仍会走 REST 拉取补漏；
+- 浏览器 F12 → Network → WS 可查看 `/ws` 帧。

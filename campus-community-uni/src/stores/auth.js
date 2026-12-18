@@ -4,6 +4,7 @@
 import { defineStore } from 'pinia'
 import { get, post, put } from '@/utils/request'
 import { ROLES, STORAGE_KEYS } from '@/common/config'
+import { closeSocket } from '@/utils/socket'
 
 function readCache() {
   try {
@@ -105,6 +106,7 @@ export const useAuthStore = defineStore('auth', {
     logout() {
       this.token = ''
       this.user = null
+      closeSocket()
       try {
         uni.removeStorageSync(STORAGE_KEYS.auth)
       } catch (e) {

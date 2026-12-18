@@ -136,8 +136,12 @@ npm run dev:h5
 九宫格图片与全屏预览；私信文字 + 活动卡片分享；4 位签到码；星级评分 + 文字评价；
 管理员审核（通过/驳回/隐藏并通知作者）；tabBar 未读红点与已读联动；教师/管理员可删除报名未截止的活动（二次确认，级联清理报名/收藏/评价并通知已报名学生）；活动详情与活动卡片支持点赞（心形 + 点赞数）。
 
+**实时推送**：私信与系统通知通过原生 WebSocket 实时送达（`ws://<host>:3100/ws?token=<JWT>`；25 秒心跳、断线指数退避重连、事务提交后推送），现有 REST 接口全部保留作为首屏/翻页/已读与离线兜底。
+
 **后端接口分组**：`/api/auth`、`/api/users`、`/api/posts`、`/api/topics`、`/api/activities`、
 `/api/messages`、`/api/notifications`、`/api/announcements`、`/api/admin`、`/api/my`、`/api/home`、`/api/upload`。
+
+**WebSocket**：`/ws`（私信、系统通知、未读数；握手 JWT 鉴权，协议见 API.md 第 13 节）。
 
 **12 张表**：`users`、`posts`、`comments`、`likes`、`favorites`、`activities`、`enrollments`、
 `evaluations`、`conversations`、`messages`、`notifications`、`announcements`。
@@ -174,11 +178,12 @@ npm run dev:h5
 
 | 项目              | 方式                                  | 结果                                                                               |
 | ----------------- | ------------------------------------- | ---------------------------------------------------------------------------------- |
-| 后端单元/集成测试 | `mvn test`（JUnit 5 + MockMvc + H2）  | **14 / 14 通过**                                                                   |
+| 后端单元/集成测试 | `mvn test`（JUnit 5 + MockMvc + H2 + WS 客户端）  | **16 / 16 通过**                                                                   |
 | 后端接口验收      | `campus-server/scripts/verify.ps1`    | **60 / 60 断言通过**（登录/401、动态、活动报名签到评价、私信、通知、上传、管理端） |
 | 前端端到端        | Chrome 无头 + CDP，移动端视口 390×844 | **18 / 18 交互断言通过**，控制台 0 未处理异常                                      |
 | 活动删除专项      | CDP 端到端 + 接口/数据库断言          | **14 / 14 通过**（删除权限、级联清理、取消通知、学生端 404）                       |
 | 活动点赞专项      | CDP 端到端 + 接口断言                 | **6 / 6 通过**（点赞/取消切换、数量同步、列表卡片点赞数、底栏布局） |
+| WebSocket 实时推送 | CDP 双浏览器 + 接口断言               | **12 / 12 通过**（私信实时、通知实时、未读红点、无轮询、无重复） |
 | H5 构建           | `npm run build:h5`                    | 成功                                                                               |
 | 微信小程序构建    | `npm run build:mp-weixin`             | 成功（27 个页面均生成 wxml，可导入微信开发者工具）                                 |
 | 报告一致性        | 渲染 PDF 后核对                       | 目录页码与正文 **0 处不一致**                                                      |
@@ -251,10 +256,11 @@ npm run build:mp-weixin
 | 9   | `feat(activity): 活动点赞…`                                       | 活动点赞接口（`POST /api/activities/{id}/like`）、列表/详情 likeCount 与 liked、前端点赞按钮     |
 | 10  | `docs(sql): 添加建表/种子/演示数据 SQL 脚本`                      | `campus-server/sql/`：`init.sql`、`schema.sql`、`seed_data.sql`、`demo_data.sql`、README      |
 | 11  | `feat(config): H5 局域网访问自动匹配后端地址…`                     | config.js 按页面主机名推导 BASE_URL、局域网访问脚本与文档                                    |
+| 12  | `feat(realtime): 私信与系统通知 WebSocket 实时推送…`                | `/ws` 端点与握手 JWT 鉴权、事务提交后推送、前端实时 store 与断线重连、集成与双浏览器测试      |
 
-- **版本标签**：`v1.0.0`（答辩交付版本）、`v1.1.0`（删除活动功能版本）、`v1.2.0`（活动点赞版本）、`v1.2.1`（手机局域网访问版本）；`git tag -l` 可查看
+- **版本标签**：`v1.0.0`（答辩交付版本）、`v1.1.0`（删除活动功能版本）、`v1.2.0`（活动点赞版本）、`v1.2.1`（手机局域网访问版本）、`v1.3.0`（WebSocket 实时推送版本）；`git tag -l` 可查看
 - **忽略规则**：`node_modules/`、`dist/`、`target/`（含 jar）、`_video/frames/`（录制中间帧）、`_shots*/`（调试截图）、`_archive_旧排序项目/`、**`答辩材料/`（个人答辩准备资料）**、提交包 zip、本地日志与临时脚本均不入库；
-  保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪约 294 个文件、约 18 MB。
+  保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪约 303 个文件、约 19 MB。
 - 常用命令：
 
 ```bash
@@ -266,4 +272,4 @@ git show v1.0.0 --stat     # 查看交付版本内容
 git ls-files | Measure-Object -Line   # 查看跟踪文件数
 ```
 
-> 说明：开发阶段以文件与交付物形式迭代，答辩前统一补做了 Git 初始化与分模块提交，并按模块归档了全部历史成果与最新修复（图片路径、底部评论输入框、私信页高度、签到码权限、活动删除与级联清理、活动点赞）。
+> 说明：开发阶段以文件与交付物形式迭代，答辩前统一补做了 Git 初始化与分模块提交，并按模块归档了全部历史成果与最新修复（图片路径、底部评论输入框、私信页高度、签到码权限、活动删除与级联清理、活动点赞、WebSocket 实时推送）。
