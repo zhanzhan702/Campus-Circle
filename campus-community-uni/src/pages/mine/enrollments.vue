@@ -321,7 +321,7 @@ async function openAttendance(item) {
 .filter-count { margin-left: 6rpx; font-size: 21rpx; opacity: 0.75; }
 .my-card { background-color: #fff; border-radius: 24rpx; padding: 20rpx; margin-bottom: 22rpx; box-shadow: 0 6rpx 20rpx rgba(31, 41, 55, 0.05); }
 .card-top { display: flex; flex-direction: row; }
-.mc-cover { width: 200rpx; height: 146rpx; border-radius: 16rpx; flex-shrink: 0; background-color: #eef1f7; }
+.mc-cover { width: 200rpx; height: 112rpx; border-radius: 16rpx; flex-shrink: 0; background-color: #eef1f7; }
 .mc-info { flex: 1; min-width: 0; margin-left: 18rpx; }
 .mc-title-row { display: flex; flex-direction: row; align-items: flex-start; }
 .mc-title { flex: 1; min-width: 0; font-size: 29rpx; font-weight: 700; color: #1f2430; line-height: 1.35; }
@@ -345,7 +345,7 @@ async function openAttendance(item) {
 .att-heading { font-size: 32rpx; font-weight: 700; color: #1f2430; }
 .att-close { font-size: 24rpx; color: #3b6ef6; padding: 8rpx; }
 .att-card { display: flex; flex-direction: row; background-color: #f7f9fd; border-radius: 20rpx; padding: 16rpx; }
-.att-cover { width: 150rpx; height: 108rpx; border-radius: 12rpx; background-color: #eef1f7; flex-shrink: 0; }
+.att-cover { width: 150rpx; height: 84rpx; border-radius: 12rpx; background-color: #eef1f7; flex-shrink: 0; }
 .att-info { flex: 1; min-width: 0; margin-left: 14rpx; }
 .att-title-row { display: flex; flex-direction: row; align-items: flex-start; }
 .att-name { flex: 1; min-width: 0; font-size: 27rpx; font-weight: 700; color: #1f2430; line-height: 1.35; }
@@ -382,6 +382,8 @@ async function openAttendance(item) {
   .filter-tab { font-size: 15px; }
   .mc-status { font-size: 13px; }
   .action-btn { width: 140px; }
+  .mc-cover { width: 148px; height: 83px; }
+  .att-cover { width: 112px; height: 63px; }
   .att-sheet { max-height: 80vh; }
   .qr-img { width: 260px; height: 260px; }
   .att-code .signin-code-big { font-size: 84px; }

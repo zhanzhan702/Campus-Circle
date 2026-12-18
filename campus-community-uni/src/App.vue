@@ -199,7 +199,14 @@ page {
 @media screen and (min-width: 960px) {
   .activity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }
   .activity-grid .activity-card { margin-bottom: 0 !important; }
-  .activity-grid .cover-wrap { height: 210px !important; }
-  .activity-grid .cover { height: 210px !important; }
+
+  /* 电脑端图片框保持原图比例：活动封面 750×420（不再拉成扁长条） */
+  .activity-card .cover-wrap { height: auto !important; }
+  .activity-card .cover { height: auto !important; aspect-ratio: 750 / 420; }
+
+  /* 动态图片九宫格：上传原图多为 600×600 方图，电脑端用方形框 */
+  .image-grid .grid-image { height: auto !important; aspect-ratio: 1 / 1; }
+  .image-grid .grid-item.single { width: 340px; }
+  .image-grid.count-2 .grid-item { width: 240px; }
 }
 </style>

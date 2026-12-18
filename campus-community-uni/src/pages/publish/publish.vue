@@ -210,4 +210,8 @@ async function submit() {
 }
 .notice-text { flex: 1; margin-left: 10rpx; font-size: 22rpx; color: #b45309; line-height: 1.6; }
 .publish-btn { height: 88rpx; }
+
+@media screen and (min-width: 960px) {
+  .image-thumb { height: auto; aspect-ratio: 1 / 1; }
+}
 </style>

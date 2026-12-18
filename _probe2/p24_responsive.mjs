@@ -5,6 +5,13 @@ const BASE = 'http://localhost:5181'
 const checks = []
 function check(name, ok, extra) { checks.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? ' -> ' + JSON.stringify(extra) : '')) }
 setTimeout(() => { console.log('TIMEOUT'); process.exit(3) }, 300000)
+
+// 动态取当前演示活动 / 动态 id（重新导入演示数据后 id 会变化）
+const lr = await (await fetch('http://localhost:3100/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ account: '20240101', password: '123456' }) })).json()
+const ar = await (await fetch('http://localhost:3100/api/activities?keyword=' + encodeURIComponent('答辩演示·社团开放日'), { headers: { Authorization: 'Bearer ' + lr.token } })).json()
+const pr = await (await fetch('http://localhost:3100/api/posts?page=1&pageSize=30', { headers: { Authorization: 'Bearer ' + lr.token } })).json()
+const DEMO_ACTIVITY_ID = ar.list[0].id
+const FIRST_POST_ID = pr.list[0].id
 const { proc, userDataDir } = launchChrome(PORT)
 try {
   await waitDevtools(PORT)
@@ -37,12 +44,12 @@ try {
 
   await page.evaluate(`location.hash = '#/pages/activity/list'`); await sleep(2000)
   i = await info()
-  const grid = await page.evaluate(`(() => { const g = document.querySelector('.activity-grid'); const cards = Array.from(document.querySelectorAll('.activity-card')); const rects = cards.slice(0,3).map(c => { const b = c.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width) } }); return { display: getComputedStyle(g).display, cols: getComputedStyle(g).gridTemplateColumns.split(' ').length, rects, coverH: Math.round(document.querySelector('.activity-card .cover-wrap').getBoundingClientRect().height) } })()`)
+  const grid = await page.evaluate(`(() => { const g = document.querySelector('.activity-grid'); const cards = Array.from(document.querySelectorAll('.activity-card')); const rects = cards.slice(0,3).map(c => { const b = c.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width) } }); return { display: getComputedStyle(g).display, cols: getComputedStyle(g).gridTemplateColumns.split(' ').length, rects, cover: (() => { const b = document.querySelector('.activity-card .cover').getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), ratio: +(b.width / b.height).toFixed(2) } })() } })()`)
   check('活动列表桌面端两列卡片栅格（前两张同一行、第三张换行）', grid.display === 'grid' && grid.cols === 2 && grid.rects[0].y === grid.rects[1].y && grid.rects[2].y > grid.rects[0].y, grid)
-  check('活动封面高度被限制（210px）不因宽屏放大', grid.coverH === 210, grid.coverH)
+  check('活动封面按原图 750×420 比例显示（不再拉成扁长条）', Math.abs(grid.cover.ratio - 1.79) < 0.05 && grid.cover.h > 250, grid.cover)
   check('活动列表版心 1120px', i.body.w === 1120, i.body)
 
-  await page.evaluate(`location.hash = '#/pages/activity/detail?id=49'`); await sleep(2000)
+  await page.evaluate(`location.hash = '#/pages/activity/detail?id=${DEMO_ACTIVITY_ID}'`); await sleep(2000)
   i = await info()
   const bar = await page.evaluate(`(() => { const b = document.querySelector('.bottom-bar').getBoundingClientRect(); return { x: Math.round(b.x), w: Math.round(b.width), y: Math.round(b.y) } })()`)
   check('活动详情版心 900 + 固定底栏同宽对齐', i.body.w === 900 && bar.w === 900 && bar.x === 270, { body: i.body, bar })
@@ -52,7 +59,7 @@ try {
   i = await info()
   check('消息页桌面版心 900px', i.body.w === 900, i.body)
 
-  await page.evaluate(`location.hash = '#/pages/post/detail?id=60'`); await sleep(1600)
+  await page.evaluate(`location.hash = '#/pages/post/detail?id=${FIRST_POST_ID}'`); await sleep(1600)
   i = await info()
   const postBar = await page.evaluate(`(() => { const b = document.querySelector('.bottom-bar').getBoundingClientRect(); return { x: Math.round(b.x), w: Math.round(b.width) } })()`)
   check('动态详情版心 900 + 固定评论栏同宽对齐', i.body.w === 900 && postBar.w === 900 && postBar.x === 270, { body: i.body, postBar })

@@ -372,4 +372,9 @@ function previewImage(index) {
 .manager-actions { margin-left: auto; display: flex; flex-direction: row; align-items: center; }
 .manager-actions .manage-btn { margin-left: 12rpx; width: 150rpx; }
 .delete-btn { width: 130rpx; }
+
+@media screen and (min-width: 960px) {
+  .cover-wrap { height: auto; }
+  .cover { height: auto; aspect-ratio: 750 / 420; }
+}
 </style>

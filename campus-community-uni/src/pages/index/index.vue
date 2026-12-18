@@ -379,12 +379,12 @@ onShareAppMessage(() => ({
   .home-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 24px; align-items: start; }
   .home-main { grid-column: 1; grid-row: 1; min-width: 0; }
   .home-side { grid-column: 2; grid-row: 1; min-width: 0; }
-  .banner-swiper { height: 220px; border-radius: 22px; }
-  .banner-image { height: 220px; }
+  .banner-swiper { width: 820px; max-width: 100%; height: 361px; margin-left: auto; margin-right: auto; margin-bottom: 20px; border-radius: 22px; }
+  .banner-image { width: 100%; height: 361px; }
   .recommend-wrap { margin-bottom: 0; }
   .feed-head { margin-top: 0; }
   .activity-mini { padding: 14px; }
-  .mini-cover { width: 96px; height: 68px; }
+  .mini-cover { width: 96px; height: 54px; }
   .topic-wrap { margin-bottom: 18px; }
 }
 </style>
