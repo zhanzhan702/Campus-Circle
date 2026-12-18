@@ -53,7 +53,14 @@ npm run dev:h5     # 启动 H5 开发服务器
 浏览器打开 **http://localhost:5181**。H5 已配置 hash 路由，可直接访问
 `http://localhost:5181/#/pages/login/login`。
 
-后端地址修改位置：`src/common/config.js` 的 `BASE_URL`（默认 `http://localhost:3100`）。
+后端地址由 `src/common/config.js` 的 `resolveBaseUrl()` 决定：H5 页面按当前访问主机名自动拼出 `http://<主机名>:3100`（本机 `localhost:5181` → `localhost:3100`；手机 `http://<电脑IP>:5181` → `http://<电脑IP>:3100`），也可用环境变量 `VITE_API_BASE` 显式覆盖；小程序等非 H5 环境回退 `http://localhost:3100`。
+
+### 手机 / 局域网访问（同一 Wi-Fi）
+
+1. 电脑与手机连接同一个 Wi-Fi / 热点，确认后端 3100 与前端 5181 已在运行；
+2. 在项目根目录双击 `局域网访问.bat`（或执行 `powershell -ExecutionPolicy Bypass -File .\局域网访问.ps1`），脚本会列出本机局域网 IP、手机访问地址 `http://<电脑IP>:5181`，并自测前端/后端连通性；
+3. 手机浏览器打开该地址并登录即可（例如 `http://192.168.1.23:5181`）；不要用 `localhost`；
+4. 手机打不开时：关闭 VPN/代理，确认路由器未开 AP 隔离，并用管理员终端执行 `局域网访问.bat -Firewall` 为 5181/3100 添加专用网络入站规则。
 
 ### 构建微信小程序
 
@@ -73,7 +80,7 @@ npm run build:mp-weixin
 
 ## 五、常见问题
 
-1. **前端请求超时 / 无法连接后端**：确认后端已在 3100 端口启动；检查 `src/common/config.js` 的 `BASE_URL`。
+1. **前端请求超时 / 无法连接后端**：确认后端已在 3100 端口启动；`src/common/config.js` 会自动使用当前页面主机名的 3100 端口（也可用 `VITE_API_BASE` 覆盖）。手机访问请用电脑局域网 IP，见上文「手机 / 局域网访问」。
 2. **数据库连接失败**：确认 MySQL 服务已启动，`DB_PASSWORD` 与本机 root 密码一致。
 3. **首次启动较慢**：初始化 23 个用户、36 条动态等种子数据约需 5～10 秒，请等待启动完成。
 4. **想重置数据**：停止后端，执行 `DROP DATABASE campus_community;` 后重启后端即可自动重建并重新播种。

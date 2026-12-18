@@ -56,6 +56,17 @@ npm run dev:h5
 
 打开 **http://localhost:5181**（后端接口 http://localhost:3100）。
 
+### 手机 / 局域网访问（同一 Wi-Fi）
+
+1. 电脑与手机连接**同一个 Wi-Fi / 热点**，保持后端 3100 与前端 5181 运行（双击 `启动演示.bat` 或执行上面的两条命令）；
+2. 双击 **`局域网访问.bat`**（或运行 `powershell -ExecutionPolicy Bypass -File .\局域网访问.ps1`）查看本机局域网 IP 和手机访问地址；也可用 `ipconfig` 查看 IPv4 地址；
+3. 手机浏览器打开 **`http://<电脑IP>:5181`**（例如 `http://192.168.1.23:5181`），用演示账号登录即可。前端 `config.js` 会按页面主机名自动把接口与图片指向 `http://<电脑IP>:3100`，**无需修改代码**；
+4. 手机打不开时：确认手机/电脑没有 VPN 或代理、路由器未开启「AP 隔离/客户端隔离」，并允许 Windows 防火墙放行 5181/3100 —— 以管理员身份运行终端，执行 `.\局域网访问.bat -Firewall`（仅对专用网络添加入站规则）；
+5. 需要显式指定后端地址时，可设置环境变量 `VITE_API_BASE=http://<IP>:3100` 后再启动前端（优先级最高）。
+
+> 手机不能用 `http://localhost:5181`（localhost 指手机自己），必须用电脑的局域网 IP；后端 CORS 已允许任意来源，鉴权走 `Authorization: Bearer` 头，不依赖 Cookie。
+
+
 > 数据库默认 `127.0.0.1:3306`，用户 `root`，密码 `fuzhanpeng602`；
 > 若本机密码不同，启动前设置环境变量 `DB_PASSWORD`。重置数据见 `_deliver/数据库说明.md`。
 
@@ -142,6 +153,7 @@ npm run dev:h5
 ├── 期末项目提交_傅展鹏_3242508217.zip  # 课程提交包
 ├── .gitignore / .gitattributes    # Git 忽略规则与文本/二进制属性
 ├── 启动演示.ps1 / 启动演示.bat      # 一键启动后端 + 前端
+├── 局域网访问.ps1 / .bat、lan-info.ps1  # 显示手机访问地址、自测连通、可选添加防火墙规则
 ├── 答辩材料/                     # 答辩准备资料（本地，已加入 .gitignore，不入库）
 │   ├── 答辩手册.md、答辩问答.md     # 讲稿、演示脚本、问答
 │   ├── 评分表九问应答.md           # 评分表九问的回答话术
@@ -212,12 +224,13 @@ npm run build:mp-weixin
 
 ## 九、常见问题
 
-1. **前端连不上后端**：确认 3100 端口已启动；`campus-community-uni/src/common/config.js` 的 `BASE_URL` 默认 `http://localhost:3100`。
+1. **前端连不上后端**：确认 3100 端口已启动；`campus-community-uni/src/common/config.js` 会按页面主机名自动推导 `BASE_URL`（localhost 访问 → `http://localhost:3100`；手机用 `http://<电脑IP>:5181` 访问 → `http://<电脑IP>:3100`），也可用 `VITE_API_BASE` 显式覆盖。
 2. **数据库连接失败**：确认 MySQL 服务已启动，设置 `DB_PASSWORD` 为本机 root 密码。
 3. **首次启动慢**：后端要初始化种子数据（23 用户 / 36 动态 / 16 活动等），约 5–10 秒。
 4. **重置数据**：停后端 → `DROP DATABASE campus_community;` → 重启后端（自动重建并重新播种）。
 5. **端口被占用**：后端端口在 `campus-server/src/main/resources/application.yml`，前端在 `campus-community-uni/vite.config.js`。
 6. **H5 与小程序差异**：小程序端需在开发者工具中勾选「不校验合法域名」，或配置 request 合法域名。
+7. **手机连不上**：确认手机与电脑同一 Wi-Fi，用 `局域网访问.bat` 显示的 `http://<电脑IP>:5181` 访问；不要用 localhost；防火墙/AP 隔离的处理见上文「手机 / 局域网访问」。
 
 ---
 
@@ -237,10 +250,11 @@ npm run build:mp-weixin
 | 8   | `fix(ui): 活动详情标签行自适应…`                                  | 标签不收缩可换行（nowrap + flex-wrap），报名人数独立成行；报告与截图同步                     |
 | 9   | `feat(activity): 活动点赞…`                                       | 活动点赞接口（`POST /api/activities/{id}/like`）、列表/详情 likeCount 与 liked、前端点赞按钮     |
 | 10  | `docs(sql): 添加建表/种子/演示数据 SQL 脚本`                      | `campus-server/sql/`：`init.sql`、`schema.sql`、`seed_data.sql`、`demo_data.sql`、README      |
+| 11  | `feat(config): H5 局域网访问自动匹配后端地址…`                     | config.js 按页面主机名推导 BASE_URL、局域网访问脚本与文档                                    |
 
-- **版本标签**：`v1.0.0`（答辩交付版本）、`v1.1.0`（删除活动功能版本）、`v1.2.0`（活动点赞版本）；`git tag -l` 可查看
+- **版本标签**：`v1.0.0`（答辩交付版本）、`v1.1.0`（删除活动功能版本）、`v1.2.0`（活动点赞版本）、`v1.2.1`（手机局域网访问版本）；`git tag -l` 可查看
 - **忽略规则**：`node_modules/`、`dist/`、`target/`（含 jar）、`_video/frames/`（录制中间帧）、`_shots*/`（调试截图）、`_archive_旧排序项目/`、**`答辩材料/`（个人答辩准备资料）**、提交包 zip、本地日志与临时脚本均不入库；
-  保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪 290 个文件、约 18 MB。
+  保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪约 294 个文件、约 18 MB。
 - 常用命令：
 
 ```bash

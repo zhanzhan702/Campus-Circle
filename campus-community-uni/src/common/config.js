@@ -3,7 +3,18 @@
  */
 
 // 后端地址（Spring Boot，端口 3100）
-export const BASE_URL = 'http://localhost:3100'
+// 优先级：VITE_API_BASE 环境变量 > H5 按当前访问主机名自动匹配 > localhost
+// 手机通过 http://<电脑局域网IP>:5181 打开页面时，接口与图片会自动指向 http://<电脑局域网IP>:3100
+function resolveBaseUrl() {
+  const env = (import.meta.env && import.meta.env.VITE_API_BASE) || ''
+  if (env) return String(env).replace(/\/+$/, '')
+  if (typeof window !== 'undefined' && window.location && window.location.hostname) {
+    return window.location.protocol + '//' + window.location.hostname + ':3100'
+  }
+  return 'http://localhost:3100'
+}
+
+export const BASE_URL = resolveBaseUrl()
 export const API_PREFIX = '/api'
 
 // 本地存储键

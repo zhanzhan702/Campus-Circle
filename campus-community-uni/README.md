@@ -107,7 +107,11 @@ npm run build:h5
 npm run build:mp-weixin
 ```
 
-后端地址在 `src/common/config.js` 的 `BASE_URL` 中修改（默认 `http://localhost:3100`）。
+后端地址由 `src/common/config.js` 的 `resolveBaseUrl()` 决定：H5 页面按当前访问主机名自动拼出 `http://<主机名>:3100`（手机用 `http://<电脑IP>:5181` 打开页面时，接口和图片自动走 `http://<电脑IP>:3100`，无需改代码）；可用环境变量 `VITE_API_BASE` 显式覆盖；小程序等非 H5 环境回退 `http://localhost:3100`。
+
+### 手机 / 局域网访问
+
+`vite.config.js` 已设置 `server.host: true`（监听所有网卡：5181）。手机与电脑连同一 Wi-Fi 后，浏览器打开 `http://<电脑IP>:5181` 即可；`<电脑IP>` 可在项目根目录双击 `局域网访问.bat` 查看。若手机打不开，需允许 Windows 防火墙放行 node 的 5181 入站与 java 的 3100 入站（管理员终端运行 `局域网访问.bat -Firewall`，仅专用网络）。
 
 ## 五、演示账号（密码均 `123456`）
 
