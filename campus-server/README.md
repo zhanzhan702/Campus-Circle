@@ -23,6 +23,7 @@ campus-server/
 ├── API.md                        # 接口契约（含实现补充约定）
 ├── README.md                     # 本文件
 ├── uploads/                      # 静态图片（32 张种子图片 + 运行时上传）
+├── sql/                          # 可直接导入的 SQL：init.sql / schema.sql / seed_data.sql / demo_data.sql（见 sql/README.md）
 ├── scripts/
 │   ├── verify.ps1                # 端到端验收脚本（60 项断言）
 │   ├── verify-report.txt         # 最近一次验收报告（60/60 通过）
@@ -51,6 +52,10 @@ campus-server/
 - 12 张表：`users`、`posts`、`comments`、`likes`、`favorites`、`activities`、`enrollments`、
   `evaluations`、`conversations`、`messages`、`notifications`、`announcements`
 - 表字段、表关系与种子数据规模见上级目录 [_deliver/数据库说明.md](../_deliver/数据库说明.md)
+- **SQL 脚本**：`sql/` 目录提供从全新种子库导出的 SQL（详见 [sql/README.md](sql/README.md)）：
+  - `init.sql`：12 张表建表 + 全部种子数据（一条命令恢复演示库，可用于审阅/重置）；
+  - `schema.sql`（仅建表 DDL）、`seed_data.sql`（仅种子数据 INSERT）、`demo_data.sql`（答辩演示数据，可重复导入）。
+  - 平时启动后端仍由 JPA 自动建表 + `DataInitializer` 自动播种，**不需要手工导入**；SQL 仅用于不启动后端直接恢复/查看数据库。
 
 种子数据（首次启动自动写入，已存在用户则跳过）：
 

@@ -197,6 +197,7 @@ npm run build:mp-weixin
 | [campus-community-uni/README.md](campus-community-uni/README.md) | 前端目录结构、页面清单、运行与构建、联调说明         |
 | [campus-server/README.md](campus-server/README.md)               | 后端技术栈、12 张表、接口分组、种子账号、验收脚本    |
 | [campus-server/API.md](campus-server/API.md)                     | 完整接口契约（请求/响应字段、错误码）                |
+| [campus-server/sql/README.md](campus-server/sql/README.md)       | 建表 SQL、种子数据 SQL、演示数据 SQL 与导入方法      |
 | [README\_启动说明.md](_deliver/README_启动说明.md)               | 环境要求、前后端启动、常见问题                       |
 | [\_deliver/数据库说明.md](_deliver/数据库说明.md)                | 12 张表字段、表关系、种子数据规模、重置方法          |
 | [\_deliver/演示视频说明.md](_deliver/演示视频说明.md)            | 视频章节与演示要点                                   |
@@ -234,10 +235,12 @@ npm run build:mp-weixin
 | 6   | `chore: 答辩材料移出仓库并加入忽略规则，更新 README 说明`         | `.gitignore` 增加 `/答辩材料/`、README 标注本地资料                                          |
 | 7   | `feat(activity): 支持删除报名未截止的活动…`                       | 后端级联清理与通知、教师端/详情页删除入口、测试与文档更新                                    |
 | 8   | `fix(ui): 活动详情标签行自适应…`                                  | 标签不收缩可换行（nowrap + flex-wrap），报名人数独立成行；报告与截图同步                     |
+| 9   | `feat(activity): 活动点赞…`                                       | 活动点赞接口（`POST /api/activities/{id}/like`）、列表/详情 likeCount 与 liked、前端点赞按钮     |
+| 10  | `docs(sql): 添加建表/种子/演示数据 SQL 脚本`                      | `campus-server/sql/`：`init.sql`、`schema.sql`、`seed_data.sql`、`demo_data.sql`、README      |
 
 - **版本标签**：`v1.0.0`（答辩交付版本）、`v1.1.0`（删除活动功能版本）、`v1.2.0`（活动点赞版本）；`git tag -l` 可查看
 - **忽略规则**：`node_modules/`、`dist/`、`target/`（含 jar）、`_video/frames/`（录制中间帧）、`_shots*/`（调试截图）、`_archive_旧排序项目/`、**`答辩材料/`（个人答辩准备资料）**、提交包 zip、本地日志与临时脚本均不入库；
-  保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪约 285 个文件、约 18 MB。
+  保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪 290 个文件、约 18 MB。
 - 常用命令：
 
 ```bash
