@@ -16,13 +16,13 @@
           @confirm="submit"
         />
       </view>
-      <view class="tips">签到码由活动负责老师在现场公布，签到成功可获得活动积分。</view>
+      <view class="tips">{{ fromScan ? '已通过扫码带入签到码，点击下方「确认签到」即可；签到成功可获得活动积分。' : '签到码由活动负责老师在现场公布，签到成功可获得活动积分。' }}</view>
 
       <view v-if="success" class="success-box">
         <so-icon type="checkbox-filled" size="40" color="#16a34a"></so-icon>
         <text class="success-title">签到成功</text>
         <text class="success-desc">已获得 {{ points }} 积分，活动结束后可发表评价</text>
-        <view class="btn btn-primary btn-sm success-btn" @click="goEvaluate">去评价</view>
+        <view v-if="ended" class="btn btn-primary btn-sm success-btn" @click="goEvaluate">去评价</view>
       </view>
 
       <template v-else>
@@ -48,15 +48,26 @@ const id = ref(0)
 const activityTitle = ref('')
 const points = ref(0)
 const code = ref('')
+const ended = ref(false)
+const fromScan = ref(false)
 const submitting = ref(false)
 const success = ref(false)
 
 onLoad(async (options) => {
   id.value = Number(options.id || 0)
+  if (options.code) {
+    try {
+      code.value = decodeURIComponent(options.code).slice(0, 4)
+    } catch (e) {
+      code.value = String(options.code).slice(0, 4)
+    }
+    fromScan.value = true
+  }
   try {
     const detail = await get('/api/activities/' + id.value)
     activityTitle.value = detail.title
     points.value = detail.points
+    ended.value = !!detail.endTime && new Date(String(detail.endTime).replace(' ', 'T')).getTime() <= Date.now()
   } catch (e) {
     ui.toast(e.message)
   }

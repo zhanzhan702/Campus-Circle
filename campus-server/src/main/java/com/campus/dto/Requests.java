@@ -58,7 +58,8 @@ public final class Requests {
                                  Integer maxParticipants,
                                  Integer points,
                                  Boolean needSignin,
-                                 String signinCode) {
+                                 String signinCode,
+                                 String signinType) {
     }
 
     public record Enroll(String remark) {

@@ -18,6 +18,7 @@ import com.campus.repository.PostLikeRepository;
 import com.campus.repository.PostRepository;
 import com.campus.repository.UserRepository;
 import com.campus.security.LoginUser;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -117,6 +118,92 @@ public class MyService {
         return result;
     }
 
+    /**
+     * 「我的活动」：我报名的（未取消）+ 我发布的（负责人），去重合并。
+     * 返回角色（owner/participant）、阶段（pending/ongoing/finished）、签到与评价状态，供统一活动列表使用。
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> myActivities() {
+        LoginUser loginUser = CurrentUser.require();
+        Long me = loginUser.id();
+        LocalDateTime now = LocalDateTime.now();
+        Map<Long, Enrollment> enrollMap = new LinkedHashMap<>();
+        for (Enrollment e : enrollmentRepository.findByUserIdOrderByCreateTimeDesc(me)) {
+            if (!"cancelled".equals(e.getStatus())) {
+                enrollMap.putIfAbsent(e.getActivityId(), e);
+            }
+        }
+        List<Activity> owned = activityRepository
+                .findByCreatorIdOrderByCreateTimeDesc(me, PageRequest.of(0, 200)).getContent();
+        Map<Long, Activity> activityMap = new LinkedHashMap<>();
+        for (Activity activity : owned) {
+            activityMap.put(activity.getId(), activity);
+        }
+        if (!enrollMap.isEmpty()) {
+            for (Activity activity : activityRepository.findAllById(enrollMap.keySet())) {
+                activityMap.putIfAbsent(activity.getId(), activity);
+            }
+        }
+        if (activityMap.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> creatorIds = activityMap.values().stream()
+                .map(Activity::getCreatorId).filter(java.util.Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, User> creators = userRepository.findAllById(creatorIds).stream()
+                .collect(Collectors.toMap(User::getId, Function.identity(), (a, b) -> a));
+        Set<Long> evaluatedIds = evaluationRepository.findByUserIdOrderByCreateTimeDesc(me).stream()
+                .map(Evaluation::getActivityId).collect(Collectors.toSet());
+        List<Map<String, Object>> result = new ArrayList<>(activityMap.size());
+        for (Activity activity : activityMap.values()) {
+            Enrollment enrollment = enrollMap.get(activity.getId());
+            boolean owner = me.equals(activity.getCreatorId());
+            if (!owner && enrollment == null) {
+                continue;
+            }
+            User creator = creators.get(activity.getCreatorId());
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("activityId", activity.getId());
+            item.put("title", activity.getTitle());
+            item.put("cover", activity.getCover());
+            item.put("category", activity.getCategory());
+            item.put("creatorId", activity.getCreatorId());
+            item.put("creatorName", creator == null ? "" : creator.getName());
+            item.put("startTime", Dtos.fmt(activity.getStartTime()));
+            item.put("endTime", Dtos.fmt(activity.getEndTime()));
+            item.put("signupDeadline", Dtos.fmt(activity.getSignupDeadline()));
+            item.put("location", activity.getLocation());
+            item.put("points", activity.getPoints() == null ? 0 : activity.getPoints());
+            item.put("displayStatus", Dtos.displayStatus(activity, now));
+            item.put("phase", phase(activity, now));
+            item.put("needSignin", Boolean.TRUE.equals(activity.getNeedSignin()));
+            item.put("signinType", "qr".equals(activity.getSigninType()) ? "qr" : "code");
+            item.put("role", owner ? "owner" : "participant");
+            item.put("signupCount", enrollmentRepository.countByActivityIdAndStatusNot(activity.getId(), "cancelled"));
+            if (owner) {
+                item.put("signinCode", activity.getSigninCode());
+            }
+            item.put("enrollStatus", enrollment == null ? null : enrollment.getStatus());
+            item.put("signinTime", enrollment == null ? null : Dtos.fmt(enrollment.getSigninTime()));
+            item.put("evaluated", evaluatedIds.contains(activity.getId()));
+            result.add(item);
+        }
+        result.sort((a, b) -> {
+            boolean fa = "finished".equals(a.get("phase"));
+            boolean fb = "finished".equals(b.get("phase"));
+            if (fa != fb) return fa ? 1 : -1;
+            if (fa) return String.valueOf(b.get("endTime")).compareTo(String.valueOf(a.get("endTime")));
+            return String.valueOf(a.get("startTime")).compareTo(String.valueOf(b.get("startTime")));
+        });
+        return result;
+    }
+
+    /** 统一列表的四状态筛选口径：活动开始前=待开展，开始~结束=进行中，结束后=已结束 */
+    private static String phase(Activity activity, LocalDateTime now) {
+        if (activity.getStartTime() != null && now.isBefore(activity.getStartTime())) return "pending";
+        if (activity.getEndTime() != null && now.isAfter(activity.getEndTime())) return "finished";
+        return "ongoing";
+    }
+
     /** 我的收藏：动态 + 活动（数组，按收藏时间倒序） */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> myFavorites() {
@@ -194,6 +281,7 @@ public class MyService {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("posts", postRepository.countByUserId(loginUser.id()));
         result.put("enrollments", enrollmentRepository.countByUserIdAndStatusNot(loginUser.id(), "cancelled"));
+        result.put("activities", myActivities().size());
         result.put("favorites", favoriteRepository.countByUserId(loginUser.id()));
         result.put("notifications", notificationRepository.countByUserId(loginUser.id()));
         result.put("unreadMessages", messageRepository.countUnread(loginUser.id()));

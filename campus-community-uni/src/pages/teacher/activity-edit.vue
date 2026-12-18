@@ -79,8 +79,18 @@
       </view>
 
       <view class="field" v-if="form.needSignin">
+        <text class="label">签到方式</text>
+        <view class="chips">
+          <view class="chip" :class="{ active: form.signinType === 'code' }" @click="form.signinType = 'code'">签到码</view>
+          <view class="chip" :class="{ active: form.signinType === 'qr' }" @click="form.signinType = 'qr'">二维码</view>
+        </view>
+        <text class="signin-tip">{{ form.signinType === 'qr' ? '学生用手机 / 微信扫一扫二维码后打开签到页，自动带入签到码。' : '学生在签到页手动输入 4 位签到码完成签到。' }}</text>
+      </view>
+
+      <view class="field" v-if="form.needSignin">
         <text class="label">签到码（4 位数字）</text>
         <input v-model="form.signinCode" class="field-input" type="number" maxlength="4" placeholder="如 202601" placeholder-class="ph" />
+        <text v-if="form.signinType === 'qr'" class="signin-tip">二维码内容会带上这个 4 位签到码（学生看不到数字，直接扫码签到）。</text>
       </view>
 
       <view class="field">
@@ -134,6 +144,7 @@ const form = reactive({
   points: '10',
   needSignin: true,
   signinCode: '',
+  signinType: 'code',
   cover: '',
   content: ''
 })
@@ -186,6 +197,7 @@ async function submit() {
       points: Number(form.points) || 0,
       needSignin: form.needSignin,
       signinCode: form.signinCode,
+      signinType: form.needSignin ? form.signinType : 'code',
       cover: form.cover,
       content: form.content,
       intro: form.content.slice(0, 60)
@@ -193,7 +205,7 @@ async function submit() {
     const res = await post('/api/activities', payload)
     ui.toast('活动发布成功')
     setTimeout(() => {
-      uni.redirectTo({ url: '/pages/teacher/activity-manage?id=' + (res.id || '') })
+      uni.redirectTo({ url: '/pages/mine/enrollments?manage=' + (res.id || '') })
     }, 600)
   } catch (e) {
     ui.toast(e.message)
@@ -213,6 +225,7 @@ async function submit() {
 .field-input { height: 84rpx; background-color: #f6f8fc; border-radius: 16rpx; padding: 0 24rpx; font-size: 27rpx; color: #1f2430; }
 .ph { color: #b6bfcc; }
 .chips { display: flex; flex-direction: row; flex-wrap: wrap; }
+.signin-tip { display: block; margin-top: 8rpx; font-size: 22rpx; color: #9aa3b2; line-height: 1.5; }
 .chip { height: 56rpx; padding: 0 22rpx; margin: 0 12rpx 12rpx 0; border-radius: 28rpx; background-color: #f3f5f9; color: #5b6577; font-size: 23rpx; line-height: 56rpx; }
 .chip.active { background-color: #3b6ef6; color: #fff; }
 .datetime-row { display: flex; flex-direction: row; }

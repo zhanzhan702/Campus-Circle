@@ -135,8 +135,7 @@ page {
 
   uni-page[data-page="pages/admin/notices"] uni-page-body,
   uni-page[data-page="pages/admin/review"] uni-page-body,
-  uni-page[data-page="pages/admin/users"] uni-page-body,
-  uni-page[data-page="pages/teacher/activity-manage"] uni-page-body { max-width: 1000px; }
+  uni-page[data-page="pages/admin/users"] uni-page-body { max-width: 1000px; }
 
   uni-page[data-page="pages/mine/mine"] uni-page-body,
   uni-page[data-page="pages/post/detail"] uni-page-body,

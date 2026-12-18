@@ -83,6 +83,9 @@ public class Activity {
 
     @Column(name = "signin_code", length = 16)
     private String signinCode;
+    /** 签到方式：code=签到码，qr=二维码 */
+    @Column(name = "signin_type", length = 16)
+    private String signinType = "code";
 
     /** published / finished / closed */
     @Column(length = 16)

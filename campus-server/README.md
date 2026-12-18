@@ -72,7 +72,7 @@ campus-server/
 ```powershell
 cd "D:\Code\vite\期末项目考核\campus-server"
 
-# 1) 测试（16 个用例：JwtUtil 6 个 + MockMvc/H2 集成 8 个 + WebSocket 集成 2 个）
+# 1) 测试（17 个用例：JwtUtil 6 个 + MockMvc/H2 集成 9 个 + WebSocket 集成 2 个）
 & "D:\maven-3.9.15\apache-maven-3.9.15\bin\mvn.cmd" -q -DskipTests=false test
 
 # 2) 打包
@@ -97,7 +97,7 @@ java -Dfile.encoding=UTF-8 -jar target\campus-server.jar
 
 ## 六、接口
 
-完整接口契约见 [API.md](API.md)，共 11 个控制器、53 个路由，主要分组：
+完整接口契约见 [API.md](API.md)，共 11 个控制器、54 个路由，主要分组：
 
 `/api/auth`、`/api/users`、`/api/posts`、`/api/topics`、`/api/activities`、`/api/messages`、
 `/api/notifications`、`/api/announcements`、`/api/admin`、`/api/my`、`/api/home`、`/api/upload`。
@@ -110,7 +110,9 @@ java -Dfile.encoding=UTF-8 -jar target\campus-server.jar
 - 学生访问 `/api/admin/**` 返回 403；被禁用账号登录返回 403；
 - `DELETE /api/activities/{id}`：仅活动创建教师或管理员可调用，且要求报名未截止、活动未结束；删除时级联清理报名、评价、收藏、点赞与指向该活动的旧通知，并给已报名学生写「活动已取消」通知；不满足条件返回 400/403/404；
 - `POST /api/activities/{id}/like`：切换当前用户对活动的点赞，返回 `{liked, likeCount}`；活动列表/详情均返回 `likeCount`，详情额外返回 `liked`（同 likes 表 `target_type=activity`）；
-- `/ws?token=<JWT>`：原生 WebSocket 实时推送（握手 JWT 鉴权；事件 `connected` / `message` / `notification` / `unread` / `pong`，事务提交后推送，离线由 REST 兜底；协议见 API.md 第 13 节）。
+- `/ws?token=<JWT>`：原生 WebSocket 实时推送（握手 JWT 鉴权；事件 `connected` / `message` / `notification` / `unread` / `pong`，事务提交后推送，离线由 REST 兜底；协议见 API.md 第 13 节）；
+- `GET /api/my/activities`：我的活动（我报名的未取消 + 我发布的，去重合并；含 `role=owner|participant`、`phase=pending|ongoing|finished`、`signinType`、`evaluated`，`signinCode` 仅负责人返回）；
+- 活动签到新增 `signinType` 字段（`code`=签到码 / `qr`=二维码，默认 code）；签到窗口 = `startTime~endTime`，评价在 `endTime` 之后，取消报名仅在 `signupDeadline` 之前（否则 400）。
 
 ## 七、验收脚本
 
@@ -123,7 +125,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1
 报名→签到（signinCode）→评价→积分、私信未读 +1、通知已读、图片上传与 `/uploads/**` 静态访问、
 管理员统计、CORS 等。最近一次结果：**PASS 60 / FAIL 0**（见 `scripts/verify-report.txt`）。
 
-另执行 `mvn test`：**16 / 16 通过**（JUnit 5 + MockMvc + H2 + JDK WebSocket 客户端；集成测试含活动删除、级联清理、活动点赞、WebSocket 握手鉴权与实时推送）。
+另执行 `mvn test`：**17 / 17 通过**（JUnit 5 + MockMvc + H2 + JDK WebSocket 客户端；集成测试含活动删除、级联清理、活动点赞、WebSocket 握手鉴权与实时推送、签到时间窗/评价时间/取消截止/签到方式/我的活动）。
 
 ## 八、常见问题
 

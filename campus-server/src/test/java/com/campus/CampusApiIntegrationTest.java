@@ -1,6 +1,8 @@
 package com.campus;
 
+import com.campus.entity.Activity;
 import com.campus.entity.User;
+import com.campus.repository.ActivityRepository;
 import com.campus.repository.PostLikeRepository;
 import com.campus.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
@@ -17,6 +19,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,6 +48,9 @@ class CampusApiIntegrationTest {
 
     @Autowired
     private PostLikeRepository postLikeRepository;
+
+    @Autowired
+    private ActivityRepository activityRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -224,6 +230,20 @@ class CampusApiIntegrationTest {
                         .content("{\"remark\":\"再来一次\"}"))
                 .andExpect(status().isBadRequest());
 
+        // 未到活动开始时间，不能签到（签到窗口 = 活动开始 ~ 结束）
+        mockMvc.perform(post("/api/activities/" + activityId + "/checkin")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"8888\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("签到尚未开始，请在活动开始后签到"));
+
+        // 把活动时间调整到「进行中」，用于测试签到码校验与签到
+        Activity live = activityRepository.findById(activityId).orElseThrow();
+        live.setStartTime(LocalDateTime.now().minusMinutes(30));
+        live.setEndTime(LocalDateTime.now().plusHours(2));
+        activityRepository.save(live);
+
         // 错误签到码报错
         mockMvc.perform(post("/api/activities/" + activityId + "/checkin")
                         .header("Authorization", "Bearer " + studentToken)
@@ -244,7 +264,21 @@ class CampusApiIntegrationTest {
                         .header("Authorization", "Bearer " + studentToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enrolled").value(true))
-                .andExpect(jsonPath("$.enrollment.status").value("checked_in"));
+                .andExpect(jsonPath("$.enrollment.status").value("checked_in"))
+                .andExpect(jsonPath("$.evaluated").value(false));
+
+        // 活动尚未结束：不能评价
+        mockMvc.perform(post("/api/activities/" + activityId + "/evaluate")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"score\":5,\"content\":\"活动很有意义\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("活动尚未结束，暂不能评价"));
+
+        // 活动结束后才能评价
+        Activity ended = activityRepository.findById(activityId).orElseThrow();
+        ended.setEndTime(LocalDateTime.now().minusMinutes(1));
+        activityRepository.save(ended);
 
         // 评价成功，重复评价报错
         mockMvc.perform(post("/api/activities/" + activityId + "/evaluate")
@@ -263,7 +297,108 @@ class CampusApiIntegrationTest {
         mockMvc.perform(get("/api/activities/" + activityId)
                         .header("Authorization", "Bearer " + studentToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.averageScore").value(5.0));
+                .andExpect(jsonPath("$.averageScore").value(5.0))
+                .andExpect(jsonPath("$.evaluated").value(true));
+    }
+
+    @Test
+    void cancelDeadlineCheckinWindowSigninTypeAndMyActivities() throws Exception {
+        String teacherToken = login("teacher", "123456");
+        String studentToken = login("20240101", "123456");
+        String title = "集成测试我的活动-" + System.currentTimeMillis();
+        LocalDateTime start = LocalDateTime.now().plusDays(2).withHour(9).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime end = start.plusHours(3);
+        LocalDateTime deadline = LocalDateTime.now().plusDays(1);
+        String createJson = String.format("{\"title\":\"%s\",\"cover\":\"/uploads/cover-01.jpg\","
+                        + "\"intro\":\"我的活动测试\",\"content\":\"我的活动测试\",\"category\":\"志愿服务\","
+                        + "\"location\":\"测试地点\",\"startTime\":\"%s\",\"endTime\":\"%s\","
+                        + "\"signupDeadline\":\"%s\",\"maxParticipants\":10,\"points\":5,"
+                        + "\"needSignin\":true,\"signinCode\":\"4321\",\"signinType\":\"qr\"}",
+                title, TIME.format(start), TIME.format(end), TIME.format(deadline));
+        MvcResult created = mockMvc.perform(post("/api/activities")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.signinType").value("qr"))
+                .andReturn();
+        long activityId = ((Number) JsonPath.read(body(created), "$.id")).longValue();
+
+        // 学生报名（签到方式=二维码，仍用同一签到码校验）
+        mockMvc.perform(post("/api/activities/" + activityId + "/enroll")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"remark\":\"我的活动测试报名\"}"))
+                .andExpect(status().isOk());
+
+        // 「我的活动」：学生看到参与者视角，不返回签到码
+        MvcResult studentMine = mockMvc.perform(get("/api/my/activities")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk()).andReturn();
+        List<Map<String, Object>> studentItems = JsonPath.read(body(studentMine), "$[?(@.activityId == " + activityId + ")]");
+        assertThat(studentItems).hasSize(1);
+        Map<String, Object> studentItem = studentItems.get(0);
+        assertThat(studentItem.get("role")).isEqualTo("participant");
+        assertThat(studentItem.get("phase")).isEqualTo("pending");
+        assertThat(studentItem.get("signinType")).isEqualTo("qr");
+        assertThat(studentItem.get("evaluated")).isEqualTo(false);
+        assertThat(studentItem).doesNotContainKey("signinCode");
+        assertThat(studentItem.get("creatorName")).isEqualTo("陈思远");
+
+        // 「我的活动」：教师作为负责人，带签到码
+        MvcResult teacherMine = mockMvc.perform(get("/api/my/activities")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk()).andReturn();
+        List<Map<String, Object>> teacherItems = JsonPath.read(body(teacherMine), "$[?(@.activityId == " + activityId + ")]");
+        assertThat(teacherItems).hasSize(1);
+        assertThat(teacherItems.get(0).get("role")).isEqualTo("owner");
+        assertThat(teacherItems.get(0).get("signinCode")).isEqualTo("4321");
+
+        // 报名截止前可以取消报名
+        mockMvc.perform(delete("/api/activities/" + activityId + "/enroll")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("cancelled"));
+
+        // 可重新报名；把报名截止时间调到过去后不允许取消
+        mockMvc.perform(post("/api/activities/" + activityId + "/enroll")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"remark\":\"重新报名\"}"))
+                .andExpect(status().isOk());
+        Activity act = activityRepository.findById(activityId).orElseThrow();
+        act.setSignupDeadline(LocalDateTime.now().minusMinutes(1));
+        activityRepository.save(act);
+        mockMvc.perform(delete("/api/activities/" + activityId + "/enroll")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("报名已截止，无法取消报名"));
+
+        // 开始时间未到：不能签到；活动进行中：用二维码对应的签到码可签到
+        mockMvc.perform(post("/api/activities/" + activityId + "/checkin")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"4321\"}"))
+                .andExpect(status().isBadRequest());
+        Activity live = activityRepository.findById(activityId).orElseThrow();
+        live.setStartTime(LocalDateTime.now().minusMinutes(5));
+        live.setEndTime(LocalDateTime.now().plusHours(1));
+        activityRepository.save(live);
+        mockMvc.perform(post("/api/activities/" + activityId + "/checkin")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"4321\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("checked_in"));
+
+        // 我的活动：已经变为进行中 + 已签到 + 未评价
+        MvcResult studentMine2 = mockMvc.perform(get("/api/my/activities")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk()).andReturn();
+        List<Map<String, Object>> studentItems2 = JsonPath.read(body(studentMine2), "$[?(@.activityId == " + activityId + ")]");
+        assertThat(studentItems2).hasSize(1);
+        assertThat(studentItems2.get(0).get("phase")).isEqualTo("ongoing");
+        assertThat(studentItems2.get(0).get("enrollStatus")).isEqualTo("checked_in");
     }
 
     // ------------------------------------------------------------------ 删除活动（报名未截止）

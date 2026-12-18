@@ -61,14 +61,14 @@
 | --- | --- | --- | --- |
 | GET | `/api/activities` | 活动列表 | `page,pageSize,category,status,keyword,mine` |
 | GET | `/api/activities/{id}` | 活动详情 | - |
-| POST | `/api/activities` | 发布活动（教师/管理员） | `{title, cover, content, category, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, signinCode}` |
+| POST | `/api/activities` | 发布活动（教师/管理员） | `{title, cover, content, category, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, signinCode, signinType}`；`signinType` 取 `code`（签到码）/`qr`（二维码），默认 `code` |
 | POST | `/api/activities/{id}/enroll` | 报名 | `{remark}` |
 | DELETE | `/api/activities/{id}` | 删除活动（创建教师/管理员；报名未截止且未结束） | - → `{success, id, notified}` |
-| DELETE | `/api/activities/{id}/enroll` | 取消报名 | - |
-| POST | `/api/activities/{id}/checkin` | 签到 | `{code}` |
+| DELETE | `/api/activities/{id}/enroll` | 取消报名（仅报名截止前） | - |
+| POST | `/api/activities/{id}/checkin` | 签到（仅活动开始~结束窗口内） | `{code}` |
 | GET | `/api/activities/{id}/participants` | 报名名单（教师/管理员） | - |
 | GET | `/api/activities/{id}/statistics` | 签到统计（教师/管理员） | - |
-| POST | `/api/activities/{id}/evaluate` | 评价（仅已签到学生） | `{score, content}` |
+| POST | `/api/activities/{id}/evaluate` | 评价（仅已签到学生，且活动结束后） | `{score, content}` |
 | GET | `/api/activities/{id}/evaluations` | 评价列表 | - |
 | POST | `/api/activities/{id}/like` | 点赞 / 取消点赞（登录用户） | - → `{liked, likeCount}` |
 
@@ -81,9 +81,9 @@
   "guideName": "陈思远", "level": "school",
   "startTime": "2026-12-06 08:00:00", "endTime": "2026-12-06 17:00:00",
   "signupDeadline": "2026-12-05 20:00:00", "maxParticipants": 60,
-  "points": 15, "needSignin": true, "signinCode": "202601", "status": "published",
+  "points": 15, "needSignin": true, "signinCode": "202601", "signinType": "code", "status": "published",
   "viewCount": 120, "signupCount": 20, "likeCount": 3, "images": ["/uploads/cover-01.jpg"],
-  "displayStatus": "signup", "liked": false, "enrolled": false, "favorited": false,
+  "displayStatus": "signup", "liked": false, "enrolled": false, "favorited": false, "evaluated": false,
   "enrollment": null, "creator": {"id": 21, "name": "陈思远"}
 }
 ```
@@ -92,6 +92,8 @@
 
 报名记录 `enrollment`：`{id, activityId, status, remark, signinTime, createTime}`，状态 `enrolled/cancelled/checked_in`。
 报名表单一律走 `POST /enroll`，成功后生成通知；签到成功后按活动 `points` 给用户加积分并写通知。
+**签到 / 评价时间规则**：签到窗口 = `startTime ~ endTime`（未开始或已结束返回 400）；取消报名只能在 `signupDeadline` 之前（截止后返回 400「报名已截止，无法取消报名」）；评价在活动结束后（`now >= endTime`）才开放，且要求已签到。
+**签到方式**：`signinType=code` 使用 4 位签到码；`signinType=qr` 的二维码内容为 `http(s)://<host>/#/pages/activity/signin?id=<activityId>&code=<signinCode>`（学生用手机系统相机 / 微信扫一扫打开签到页，自动带入签到码后点击确认）。两种方式都调用同一个 `POST /checkin {code}` 校验。
 点赞复用 likes 表（`target_type=activity`、`target_id=活动 id`，唯一约束 target_type+target_id+user_id 防止重复点赞）：`POST /like` 切换并返回 `{liked, likeCount}`；列表项与详情都返回 `likeCount`，详情返回 `liked`；删除活动时按 target_type/target_id 清理点赞。
 
 **删除活动规则**：`DELETE /api/activities/{id}` 仅活动创建教师或管理员可调用；`status=closed`、已过 `signupDeadline` 或已过 `endTime` 时返回 400（报名已截止 / 活动已结束，无法删除）；否则级联删除该活动的报名、评价、收藏、点赞记录以及 `ref_type=activity, ref_id=id` 的旧通知，并为未取消报名的学生各写一条「活动已取消」通知（`type=activity, refType=activity, refId=null`），返回 `{success:true, id, notified}`。
@@ -148,10 +150,11 @@
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/my/posts` | 我的动态（含审核状态） |
-| GET | `/api/my/enrollments` | 我的报名（含活动摘要） |
+| GET | `/api/my/enrollments` | 我的报名（含活动摘要，旧接口保留） |
+| GET | `/api/my/activities` | 我的活动（我报名的 + 我发布的，合并去重，含角色/阶段/状态） |
 | GET | `/api/my/favorites` | 我的收藏（动态 + 活动） |
 | GET | `/api/my/evaluations` | 我的评价 |
-| GET | `/api/my/overview` | 我的概览 `{posts, enrollments, favorites, notifications, unreadMessages, points}` |
+| GET | `/api/my/overview` | 我的概览 `{posts, activities, enrollments, favorites, notifications, unreadMessages, points}` |
 | GET | `/api/home` | 首页聚合 `{banners, notices, activities, hotPosts, stats:{notifications, messages}}` |
 
 ## 9. 文件上传 `/api/upload`
@@ -194,12 +197,13 @@
 | GET `/api/my/enrollments` | 数组：`[{id, activityId, activityTitle, cover, startTime, endTime, location, points, enrollStatus:"enrolled"|"checked_in", displayStatus, needSignin, evaluated, createTime}]` |
 | GET `/api/my/favorites` | 数组：`[{id, targetType:"post"|"activity", post:完整post|null, activity:活动列表项|null, createTime}]` |
 | GET `/api/my/evaluations` | 数组：`[{id, activityId, activityTitle, score, content, createTime}]` |
-| GET `/api/my/overview` | `{posts, enrollments, favorites, notifications, unreadMessages, points, pendingPosts}`（`pendingPosts` 仅管理员有意义，其他角色返回 0） |
+| GET `/api/my/overview` | `{posts, activities, enrollments, favorites, notifications, unreadMessages, points, pendingPosts}`（`pendingPosts` 仅管理员有意义，其他角色返回 0） |
+| GET `/api/my/activities` | 数组：`[{activityId, title, cover, category, creatorId, creatorName, startTime, endTime, signupDeadline, location, points, displayStatus, phase:"pending"|"ongoing"|"finished", needSignin, signinType:"code"|"qr", role:"owner"|"participant", signupCount, signinCode(仅 role=owner 返回), enrollStatus, signinTime, evaluated}]`；我报名的（未取消）+ 我发布的去重合并，未结束在前、已结束在后 |
 
 ### 12.3 活动接口细化
 
-- 活动列表项必须字段：`id, title, cover, intro, category, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, displayStatus, signupCount, likeCount, status, creatorId`。
-- 活动详情在上表基础上额外包含：`content, images, publisher, organizer, guideName, level, signinCode, viewCount, liked, enrolled, favorited, enrollment, creator:{id,name}, averageScore`。
+- 活动列表项必须字段：`id, title, cover, intro, category, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, signinType, displayStatus, signupCount, likeCount, status, creatorId`。
+- 活动详情在上表基础上额外包含：`content, images, publisher, organizer, guideName, level, signinCode, signinType, viewCount, liked, enrolled, favorited, evaluated, enrollment, creator:{id,name}, averageScore`。
   - 其中 `signinCode` 仅当请求者为**活动创建教师或管理员**时返回，其他角色（学生）返回 `null`（避免学生自行签到，现场由教师公布）。
 - 删除活动规则见第 3 节：仅创建教师或管理员、报名未截止且活动未结束可删；级联清理报名/评价/收藏/旧通知，并通知已报名学生。
 - 列表 `status` 查询参数含义是**展示状态**：`signup`（报名中）/ `ongoing`（进行中）/ `finished`（已结束）/ `closed`（报名截止），按开始/结束/报名截止时间实时计算；`mine=1` 返回当前教师/管理员发布的活动。
@@ -207,7 +211,8 @@
   `[{id, user:{id,name,avatarColor,college,className}, remark, status, signinTime, createTime}]`。
 - `GET /api/activities/{id}/statistics`（教师/管理员）返回：
   `{signupCount, checkedInCount, notCheckedCount, rate, pointsTotal}`（`rate` 为签到率百分比整数）。
-- 评价规则：仅 `enrollment.status=checked_in` 的学生可评价；每人每活动仅一次；`score` 取 1–5；活动详情 `averageScore` 为评价平均分（无评价为 `null`）。
+- 评价规则：仅 `enrollment.status=checked_in` 的学生可评价，且须在活动结束（`endTime`）后；每人每活动仅一次；`score` 取 1–5；活动详情 `averageScore` 为评价平均分（无评价为 `null`）；`evaluated` 表示当前用户是否已评价。
+- 取消报名：仅 `now < signupDeadline` 可取消（已签到/已取消不可取消）；签到仅在 `startTime <= now <= endTime` 内允许（`startTime` 前返回 400「签到尚未开始，请在活动开始后签到」，`endTime` 后返回 400「活动已结束，无法签到」）。
 
 ### 12.4 私信 / 通知细化
 
@@ -249,7 +254,7 @@
 
 ## 13. WebSocket 实时推送 `/ws`
 
-私信与系统通知在业务事务提交后，通过原生 WebSocket 推送给在线用户。推送是「尽力而为」的增强通道：离线或断开时消息/通知已写入数据库，前端仍通过现有 REST 接口在进入页面、下拉刷新或重连后拉取（现有 53 个 REST 接口与返回结构不变）。
+私信与系统通知在业务事务提交后，通过原生 WebSocket 推送给在线用户。推送是「尽力而为」的增强通道：离线或断开时消息/通知已写入数据库，前端仍通过现有 REST 接口在进入页面、下拉刷新或重连后拉取（新增 `/api/my/activities` 后共 54 个 REST 接口，原有接口与返回结构保持兼容）。
 
 **连接**
 

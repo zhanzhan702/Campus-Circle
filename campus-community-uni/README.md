@@ -24,7 +24,7 @@ campus-community-uni/
 └── src/
     ├── main.js                   # createSSRApp + Pinia 挂载
     ├── App.vue                   # 全局主题变量、启动恢复登录态、未读数同步
-    ├── pages.json                # 27 个页面 + 5 个 tabBar + 窗口样式
+    ├── pages.json                # 26 个页面 + 5 个 tabBar + 窗口样式
     ├── manifest.json             # 应用信息、H5 hash 路由、小程序配置
     ├── uni.scss                  # 全局 SCSS 变量
     ├── common/
@@ -55,10 +55,10 @@ campus-community-uni/
     │   ├── skeleton-list/        # 骨架屏
     │   └── empty-state/          # 空状态
     ├── static/tabbar/            # tabBar 图标（5 组普通/选中）
-    └── pages/                    # 27 个页面（见下）
+    └── pages/                    # 26 个页面（见下）
 ```
 
-## 三、页面清单（27 个）
+## 三、页面清单（26 个）
 
 | 分组 | 页面 | 路径 |
 | --- | --- | --- |
@@ -79,11 +79,10 @@ campus-community-uni/
 | | 私信聊天（支持活动卡片） | `pages/message/chat` |
 | 活动闭环（6） | 活动详情 | `pages/activity/detail` |
 | | 报名表单 | `pages/activity/signup` |
-| | 签到（4 位码） | `pages/activity/signin` |
+| | 签到（签到码 / 二维码链接） | `pages/activity/signin` |
 | | 活动评价 | `pages/activity/evaluate` |
-| | 我的报名 / 我的评价 | `pages/mine/enrollments`、`pages/mine/evaluations` |
-| 角色功能（6） | 发布活动（教师） | `pages/teacher/activity-edit` |
-| | 活动管理（名单/统计/删除未截止活动，教师） | `pages/teacher/activity-manage` |
+| | 我的活动 / 我的评价 | `pages/mine/enrollments`、`pages/mine/evaluations` |
+| 角色功能（5） | 发布活动（教师） | `pages/teacher/activity-edit` |
 | | 内容审核（管理员） | `pages/admin/review` |
 | | 通知管理（管理员） | `pages/admin/notices` |
 | | 用户管理（管理员） | `pages/admin/users` |
@@ -136,7 +135,7 @@ npm run build:mp-weixin
 
 - `auth`：token、user（role / points / avatarColor），`restore / login / register / fetchMe / updateProfile / logout`；
 - `feed`：动态列表 + 分页 + 话题 + 排序，点赞走**局部更新**（只改对应卡片的 liked / likeCount，不重拉列表）；
-- `activity`：活动列表与筛选、详情、报名/取消、**删除未截止活动（removeActivity，同步清理本地列表/我的报名缓存）**、**点赞/收藏（toggleLike/toggleFavorite，同步详情与列表缓存）**、签到、评价、教师端名单与统计；
+- `activity`：活动列表与筛选、详情、报名/取消、**删除未截止活动（removeActivity，同步清理本地列表/我的报名缓存）**、**点赞/收藏（toggleLike/toggleFavorite，同步详情与列表缓存）**、签到、评价；`fetchMyActivities()` 走 `/api/my/activities`（我报名的 + 我发布的统一列表，含角色/阶段/签到评价状态）；
 - `message`：私信会话、系统通知、两类未读数；WebSocket 实时事件接入（`utils/socket.js`：心跳、断线重连、事件订阅/分发）；
 - `ui`：tabBar 红点（消息 Tab index=3）、全局 toast / confirm。
 
@@ -175,9 +174,10 @@ tabBar 未读红点与已读联动、通知类型与角色菜单的动态渲染�
 | 项目 | 结果 |
 | --- | --- |
 | `npm run build:h5` | 成功 |
-| `npm run build:mp-weixin` | 成功（27 个页面均生成 wxml，可导入微信开发者工具） |
+| `npm run build:mp-weixin` | 成功（26 个页面均生成 wxml，可导入微信开发者工具） |
 | Chrome 无头端到端（390×844） | 18/18 交互断言通过，控制台 0 未处理异常 |
 | 活动删除专项（390×844） | 14/14 通过（管理页删除、详情页删除、不可删除提示、学生端 404、级联清理与通知） |
 | 活动点赞专项（390×844） | 6/6 通过（详情点赞/取消、数量与接口一致、列表卡片点赞数、底栏布局） |
 | WebSocket 实时推送专项（双浏览器） | 12/12 通过（私聊实时无刷新、通知实时与红点、静置无轮询、无重复、无控制台错误） |
 | 响应式布局专项（1440 / 1024 / 390） | 16/16 通过（桌面版心、首页两栏、活动两列、底栏对齐、tabBar 导航坞、手机端单栏无回归） |
+| 我的活动 / 二维码签到专项（1440 + 390） | 27/27 通过（四筛选、角色、按钮状态、取消/签到/评价、签到情况弹窗、扫码链接签到） |

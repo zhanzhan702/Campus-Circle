@@ -30,6 +30,7 @@ CREATE TABLE `activities` (
   `points` int NOT NULL,
   `publisher` varchar(200) DEFAULT NULL,
   `signin_code` varchar(16) DEFAULT NULL,
+  `signin_type` varchar(16) DEFAULT 'code',
   `signup_deadline` datetime(6) DEFAULT NULL,
   `start_time` datetime(6) DEFAULT NULL,
   `status` varchar(16) DEFAULT NULL,

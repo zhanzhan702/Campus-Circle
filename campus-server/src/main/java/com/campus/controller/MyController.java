@@ -33,6 +33,11 @@ public class MyController {
         return myService.myEnrollments();
     }
 
+    @GetMapping("/activities")
+    public List<Map<String, Object>> activities() {
+        return myService.myActivities();
+    }
+
     @GetMapping("/favorites")
     public List<Map<String, Object>> favorites() {
         return myService.myFavorites();

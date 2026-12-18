@@ -138,6 +138,7 @@ public class ActivityService {
         }
         Map<String, Object> data = Dtos.activityDetail(activity, creator, signupCount(id), likeCount(id), liked, enrolled, favorited,
                 enrollment, averageScore);
+        data.put("evaluated", me != 0L && evaluationRepository.findByActivityIdAndUserId(id, me).isPresent());
         // 签到码只对活动创建者（教师）与管理员可见，学生查看详情时不返回
         LoginUser loginUser = CurrentUser.get();
         boolean canSeeSigninCode = loginUser != null
@@ -192,6 +193,7 @@ public class ActivityService {
             signinCode = String.format("%04d", ThreadLocalRandom.current().nextInt(10000));
         }
         activity.setSigninCode(signinCode == null ? "" : signinCode.trim());
+        activity.setSigninType("qr".equalsIgnoreCase(request.signinType() == null ? "" : request.signinType().trim()) ? "qr" : "code");
         activity.setStatus("published");
         activity.setViewCount(0);
         activity.setCreatorId(loginUser.id());
@@ -297,7 +299,7 @@ public class ActivityService {
     @Transactional
     public Map<String, Object> cancel(Long id) {
         LoginUser loginUser = CurrentUser.require();
-        getActivity(id);
+        Activity activity = getActivity(id);
         Enrollment enrollment = enrollmentRepository.findByActivityIdAndUserId(id, loginUser.id())
                 .orElseThrow(() -> new ApiException(404, "未找到报名记录"));
         if ("checked_in".equals(enrollment.getStatus())) {
@@ -305,6 +307,9 @@ public class ActivityService {
         }
         if ("cancelled".equals(enrollment.getStatus())) {
             throw new ApiException(400, "报名已取消，请勿重复操作");
+        }
+        if (activity.getSignupDeadline() != null && LocalDateTime.now().isAfter(activity.getSignupDeadline())) {
+            throw new ApiException(400, "报名已截止，无法取消报名");
         }
         enrollment.setStatus("cancelled");
         enrollmentRepository.save(enrollment);
@@ -324,6 +329,13 @@ public class ActivityService {
         }
         if ("checked_in".equals(enrollment.getStatus())) {
             throw new ApiException(400, "你已签到，请勿重复签到");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (activity.getStartTime() != null && now.isBefore(activity.getStartTime())) {
+            throw new ApiException(400, "签到尚未开始，请在活动开始后签到");
+        }
+        if (activity.getEndTime() != null && now.isAfter(activity.getEndTime())) {
+            throw new ApiException(400, "活动已结束，无法签到");
         }
         String code = request == null || request.code() == null ? "" : request.code().trim();
         if (Boolean.TRUE.equals(activity.getNeedSignin())) {
@@ -413,6 +425,9 @@ public class ActivityService {
         }
         if (evaluationRepository.findByActivityIdAndUserId(id, loginUser.id()).isPresent()) {
             throw new ApiException(400, "你已评价过该活动");
+        }
+        if (activity.getEndTime() != null && LocalDateTime.now().isBefore(activity.getEndTime())) {
+            throw new ApiException(400, "活动尚未结束，暂不能评价");
         }
         Evaluation evaluation = new Evaluation();
         evaluation.setActivityId(id);

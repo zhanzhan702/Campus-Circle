@@ -1,51 +1,179 @@
 <template>
   <view class="page">
     <view class="content">
+      <view class="filter-tabs">
+        <view
+          v-for="f in filters"
+          :key="f.key"
+          class="filter-tab"
+          :class="{ active: activeFilter === f.key }"
+          @click="activeFilter = f.key"
+        >
+          {{ f.label }}<text class="filter-count">{{ counts[f.key] }}</text>
+        </view>
+      </view>
+
       <skeleton-list v-if="loading" :rows="3"></skeleton-list>
       <template v-else>
-        <view v-if="!list.length" class="empty-wrap">
-          <empty-state icon="📅" title="还没有报名活动" desc="去活动页看看有没有感兴趣的活动" action-text="去看看" @action="goActivity"></empty-state>
+        <view v-if="!filtered.length" class="empty-wrap">
+          <empty-state icon="📅" :title="emptyTitle" :desc="emptyDesc" action-text="去活动广场" @action="goActivity"></empty-state>
         </view>
-        <view v-for="item in list" :key="item.id" class="enroll-card">
-          <view class="card-top" @click="openActivity(item)">
-            <image class="cover" :src="imageUrl(item.cover)" mode="aspectFill"></image>
-            <view class="info">
-              <text class="title">{{ item.activityTitle }}</text>
-              <text class="meta">{{ formatActivityTime(item.startTime) }} · {{ item.location }}</text>
-              <view class="status-row">
-                <view class="tag" :class="statusMeta(item).cls">{{ statusMeta(item).label }}</view>
-                <text class="points">+{{ item.points }} 积分</text>
+
+        <view v-for="item in filtered" :key="item.activityId" class="my-card">
+          <view class="card-top" @click="openDetail(item)">
+            <image class="mc-cover" :src="imageUrl(item.cover)" mode="aspectFill"></image>
+            <view class="mc-info">
+              <view class="mc-title-row">
+                <text class="mc-title">{{ item.title }}</text>
+                <text class="mc-status" :class="'st-' + item.displayStatus">{{ statusLabel(item.displayStatus) }}</text>
+              </view>
+              <text class="mc-line">发起人：{{ item.creatorName || '—' }}</text>
+              <text class="mc-line">活动时间：{{ formatActivityTime(item.startTime) }} 至 {{ formatActivityTime(item.endTime) }}</text>
+              <text class="mc-line">活动地点：{{ item.location || '—' }}</text>
+              <view class="mc-tags">
+                <text class="mc-points">+{{ item.points || 0 }} 积分</text>
+                <text class="mc-role" :class="{ owner: item.role === 'owner' }">角色：{{ item.role === 'owner' ? '负责人' : '参与者' }}</text>
               </view>
             </view>
           </view>
-          <view class="action-row">
-            <view class="time-text">报名于 {{ relativeTime(item.createTime) }}</view>
-            <view class="btn-group">
-              <view v-if="item.enrollStatus === 'enrolled' && item.activityStatus !== 'finished'" class="btn btn-plain btn-sm" @click="cancel(item)">取消报名</view>
-              <view v-if="item.enrollStatus === 'enrolled' && item.displayStatus === 'ongoing' && item.needSignin" class="btn btn-primary btn-sm" @click="goSignin(item)">去签到</view>
-              <view v-if="item.enrollStatus === 'checked_in' && !item.evaluated" class="btn btn-primary btn-sm" @click="goEvaluate(item)">去评价</view>
-              <view v-if="item.enrollStatus === 'checked_in' && item.evaluated" class="btn btn-plain btn-sm">已评价</view>
-            </view>
+          <view class="card-foot">
+            <text class="foot-hint">{{ footHint(item) }}</text>
+            <view v-if="item.role === 'owner'" class="btn btn-primary btn-sm action-btn" @click="openAttendance(item)">签到情况</view>
+            <view
+              v-else
+              class="btn btn-sm action-btn"
+              :class="[participantAction(item).cls, { 'btn-disabled': participantAction(item).disabled }]"
+              @click="handleParticipant(item)"
+            >{{ participantAction(item).text }}</view>
           </view>
         </view>
       </template>
       <view class="page-bottom-space"></view>
     </view>
+
+    <!-- 负责人：签到情况弹窗（上方同活动卡片 + 大号签到码 / 二维码 + 报名名单 / 签到统计） -->
+    <so-popup v-model="attVisible" position="bottom">
+      <view v-if="att" class="att-sheet">
+        <view class="att-head">
+          <text class="att-heading">签到情况</text>
+          <text class="att-close" @click="attVisible = false">关闭</text>
+        </view>
+
+        <view class="att-card">
+          <image class="att-cover" :src="imageUrl(att.cover)" mode="aspectFill"></image>
+          <view class="att-info">
+            <view class="att-title-row">
+              <text class="att-name">{{ att.title }}</text>
+              <text class="att-status" :class="'st-' + att.displayStatus">{{ statusLabel(att.displayStatus) }}</text>
+            </view>
+            <text class="att-line">发起人：{{ att.creatorName || '—' }}</text>
+            <text class="att-line">活动时间：{{ formatActivityTime(att.startTime) }} 至 {{ formatActivityTime(att.endTime) }}</text>
+            <text class="att-line">活动地点：{{ att.location || '—' }}</text>
+            <view class="att-tags">
+              <text class="att-points">+{{ att.points || 0 }} 积分</text>
+              <text class="att-role">角色：负责人</text>
+            </view>
+          </view>
+        </view>
+
+        <view v-if="att.signinType === 'qr'" class="att-signin att-qr">
+          <text class="att-label">扫码签到</text>
+          <image v-if="qrDataUrl" class="qr-img" :src="qrDataUrl" mode="aspectFit"></image>
+          <text class="qr-tip">请学生用手机相机 / 微信「扫一扫」扫描二维码，打开签到页后会自动带入签到码，点击「确认签到」即可。</text>
+          <text v-if="isLocalhost" class="qr-warn">当前是 localhost 地址，手机无法打开此二维码；请用局域网地址（npm run dev 终端提示）访问教师端后再展示。</text>
+        </view>
+        <view v-else class="att-signin att-code">
+          <text class="att-label">现场签到码</text>
+          <text class="signin-code-big">{{ att.signinCode || '------' }}</text>
+          <text class="code-tip">请向学生公布 4 位签到码，学生在签到页输入即可签到。</text>
+        </view>
+
+        <view class="att-tabs">
+          <view class="att-tab" :class="{ active: attTab === 'list' }" @click="attTab = 'list'">报名名单</view>
+          <view class="att-tab" :class="{ active: attTab === 'stat' }" @click="attTab = 'stat'">签到统计</view>
+        </view>
+        <view v-if="attLoading" class="att-loading">加载中…</view>
+        <template v-else>
+          <view v-if="attTab === 'list'">
+            <view v-if="!participants.length" class="att-empty">还没有学生报名</view>
+            <view v-for="p in participants" :key="p.id" class="participant">
+              <avatar-view :user="p.user" size="sm"></avatar-view>
+              <view class="p-info">
+                <text class="p-name">{{ p.user.name }}</text>
+                <text class="p-meta">{{ p.user.className }} · {{ p.remark || '无备注' }}</text>
+              </view>
+              <view class="tag" :class="p.status === 'checked_in' ? 'tag-success' : 'tag-plain'">
+                {{ p.status === 'checked_in' ? '已签到' : '未签到' }}
+              </view>
+            </view>
+          </view>
+          <view v-else class="stat-grid">
+            <view class="stat-cell">
+              <text class="stat-value">{{ stats.signupCount || 0 }}</text>
+              <text class="stat-label">报名人数</text>
+            </view>
+            <view class="stat-cell">
+              <text class="stat-value" style="color: #16a34a">{{ stats.checkedInCount || 0 }}</text>
+              <text class="stat-label">已签到</text>
+            </view>
+            <view class="stat-cell">
+              <text class="stat-value" style="color: #f59e0b">{{ stats.notCheckedCount || 0 }}</text>
+              <text class="stat-label">未签到</text>
+            </view>
+            <view class="stat-cell">
+              <text class="stat-value" style="color: #7c3aed">{{ stats.rate || 0 }}%</text>
+              <text class="stat-label">签到率</text>
+            </view>
+          </view>
+        </template>
+      </view>
+    </so-popup>
   </view>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
-import { del, get } from '@/utils/request'
-import { formatActivityTime, imageUrl, relativeTime } from '@/common/format'
+import { computed, ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import qrcode from 'qrcode-generator'
+import { formatActivityTime, imageUrl } from '@/common/format'
 import { useActivityStore } from '@/stores/activity'
 import { useUiStore } from '@/stores/ui'
 
 const activityStore = useActivityStore()
 const ui = useUiStore()
+
 const list = ref([])
 const loading = ref(true)
+const activeFilter = ref('all')
+const nowTick = ref(Date.now())
+const filters = [
+  { key: 'all', label: '全部活动' },
+  { key: 'pending', label: '待开展' },
+  { key: 'ongoing', label: '进行中' },
+  { key: 'finished', label: '已结束' }
+]
+const STATUS_LABELS = { signup: '报名中', closed: '报名已截止', ongoing: '进行中', finished: '已结束' }
+
+let pendingManageId = 0
+let autoOpened = false
+
+const counts = computed(() => {
+  const c = { all: list.value.length, pending: 0, ongoing: 0, finished: 0 }
+  list.value.forEach((item) => {
+    if (c[item.phase] !== undefined) c[item.phase] += 1
+  })
+  return c
+})
+const filtered = computed(() => {
+  if (activeFilter.value === 'all') return list.value
+  return list.value.filter((item) => item.phase === activeFilter.value)
+})
+const emptyTitle = computed(() => (activeFilter.value === 'all' ? '还没有活动' : '该分类下暂无活动'))
+const emptyDesc = computed(() => (activeFilter.value === 'all' ? '去活动广场报名或发布一个活动吧' : '切换上方筛选看看其他活动'))
+
+onLoad((options) => {
+  pendingManageId = Number((options && options.manage) || 0)
+})
 
 onShow(() => {
   load()
@@ -53,8 +181,17 @@ onShow(() => {
 
 async function load() {
   loading.value = true
+  nowTick.value = Date.now()
   try {
-    list.value = (await activityStore.fetchMyEnrollments()) || []
+    list.value = (await activityStore.fetchMyActivities()) || []
+    if (pendingManageId && !autoOpened) {
+      const target = list.value.find((item) => Number(item.activityId) === Number(pendingManageId) && item.role === 'owner')
+      if (target) {
+        autoOpened = true
+        pendingManageId = 0
+        openAttendance(target)
+      }
+    }
   } catch (e) {
     ui.toast(e.message)
   } finally {
@@ -62,57 +199,191 @@ async function load() {
   }
 }
 
-function statusMeta(item) {
-  if (item.enrollStatus === 'checked_in') return { label: '已签到', cls: 'tag-success' }
-  if (item.displayStatus === 'ongoing') return { label: '进行中', cls: 'tag-primary' }
-  if (item.displayStatus === 'finished') return { label: '已结束', cls: 'tag-plain' }
-  if (item.displayStatus === 'closed') return { label: '报名截止', cls: 'tag-warning' }
-  return { label: '已报名', cls: 'tag-primary' }
+function parseTime(value) {
+  if (!value) return 0
+  const t = new Date(String(value).replace(' ', 'T')).getTime()
+  return Number.isFinite(t) ? t : 0
 }
 
-function openActivity(item) {
-  uni.navigateTo({ url: '/pages/activity/detail?id=' + item.activityId })
+function statusLabel(status) {
+  return STATUS_LABELS[status] || '已结束'
 }
 
-function goSignin(item) {
-  uni.navigateTo({ url: '/pages/activity/signin?id=' + item.activityId })
+function footHint(item) {
+  if (item.role === 'owner') return '已报名 ' + (item.signupCount || 0) + ' 人'
+  return '报名截止：' + formatActivityTime(item.signupDeadline)
 }
 
-function goEvaluate(item) {
-  uni.navigateTo({ url: '/pages/activity/evaluate?id=' + item.activityId })
-}
-
-async function cancel(item) {
-  const ok = await ui.confirm('确定取消报名「' + item.activityTitle + '」吗？')
-  if (!ok) return
-  try {
-    await del('/api/activities/' + item.activityId + '/enroll')
-    ui.toast('已取消报名')
-    load()
-  } catch (e) {
-    ui.toast(e.message)
+// 学生操作按钮状态机：截止前取消报名 → 截止后签到（未开始禁用）→ 签到后评价（未结束禁用）→ 已评价
+function participantAction(item) {
+  const now = nowTick.value
+  const start = parseTime(item.startTime)
+  const end = parseTime(item.endTime)
+  const deadline = parseTime(item.signupDeadline)
+  if (item.enrollStatus === 'checked_in') {
+    if (item.evaluated) return { type: 'none', text: '已评价', cls: 'btn-plain', disabled: true }
+    if (now < end) return { type: 'evaluate', text: '去评价', cls: 'btn-primary', disabled: true }
+    return { type: 'evaluate', text: '去评价', cls: 'btn-primary', disabled: false }
   }
+  if (item.enrollStatus === 'enrolled') {
+    if (now < deadline) return { type: 'cancel', text: '取消报名', cls: 'btn-plain', disabled: false }
+    if (!item.needSignin) return { type: 'none', text: '已报名', cls: 'btn-plain', disabled: true }
+    if (now < start) return { type: 'signin', text: '去签到', cls: 'btn-primary', disabled: true }
+    if (now <= end) return { type: 'signin', text: '去签到', cls: 'btn-primary', disabled: false }
+    return { type: 'none', text: '已结束', cls: 'btn-plain', disabled: true }
+  }
+  return { type: 'detail', text: '查看活动', cls: 'btn-plain', disabled: false }
+}
+
+async function handleParticipant(item) {
+  const action = participantAction(item)
+  if (!action || action.disabled) return
+  if (action.type === 'detail') return openDetail(item)
+  if (action.type === 'signin') return uni.navigateTo({ url: '/pages/activity/signin?id=' + item.activityId })
+  if (action.type === 'evaluate') return uni.navigateTo({ url: '/pages/activity/evaluate?id=' + item.activityId })
+  if (action.type === 'cancel') {
+    const ok = await ui.confirm('确定取消报名「' + item.title + '」吗？')
+    if (!ok) return
+    try {
+      await activityStore.cancel(item.activityId)
+      ui.toast('已取消报名')
+      await load()
+    } catch (e) {
+      ui.toast(e.message)
+      await load()
+    }
+  }
+}
+
+function openDetail(item) {
+  uni.navigateTo({ url: '/pages/activity/detail?id=' + item.activityId })
 }
 
 function goActivity() {
   uni.switchTab({ url: '/pages/activity/list' })
+}
+
+// ---------------- 负责人的「签到情况」弹窗 ----------------
+const attVisible = ref(false)
+const att = ref(null)
+const attTab = ref('list')
+const attLoading = ref(false)
+const participants = ref([])
+const stats = ref({})
+const qrDataUrl = ref('')
+const isLocalhost = ref(false)
+
+function buildQr(item) {
+  try {
+    const origin = typeof window !== 'undefined' && window.location ? window.location.origin : ''
+    const link = origin + '/#/pages/activity/signin?id=' + item.activityId + '&code=' + encodeURIComponent(item.signinCode || '')
+    const qr = qrcode(0, 'M')
+    qr.addData(link)
+    qr.make()
+    qrDataUrl.value = qr.createDataURL(8, 8)
+    const host = typeof window !== 'undefined' && window.location ? window.location.hostname : ''
+    isLocalhost.value = host === 'localhost' || host === '127.0.0.1'
+  } catch (e) {
+    qrDataUrl.value = ''
+  }
+}
+
+async function openAttendance(item) {
+  att.value = item
+  attTab.value = 'list'
+  attLoading.value = true
+  participants.value = []
+  stats.value = {}
+  qrDataUrl.value = ''
+  if (item.signinType === 'qr') buildQr(item)
+  attVisible.value = true
+  try {
+    const [p, s] = await Promise.all([
+      activityStore.fetchParticipants(item.activityId),
+      activityStore.fetchStatistics(item.activityId)
+    ])
+    participants.value = p || []
+    stats.value = s || {}
+  } catch (e) {
+    ui.toast(e.message)
+  } finally {
+    attLoading.value = false
+  }
 }
 </script>
 
 <style scoped>
 .page { min-height: 100vh; background-color: #f5f6fa; }
 .content { padding: 22rpx 24rpx 0; }
-.enroll-card { background-color: #fff; border-radius: 24rpx; padding: 24rpx; margin-bottom: 20rpx; box-shadow: 0 6rpx 20rpx rgba(31, 41, 55, 0.05); }
+.filter-tabs { display: flex; flex-direction: row; align-items: center; margin-bottom: 20rpx; background-color: #fff; border-radius: 24rpx; padding: 8rpx; box-shadow: 0 6rpx 18rpx rgba(31, 41, 55, 0.04); }
+.filter-tab { flex: 1; text-align: center; height: 64rpx; line-height: 64rpx; border-radius: 18rpx; font-size: 24rpx; color: #5b6577; white-space: nowrap; }
+.filter-tab.active { background-color: #3b6ef6; color: #fff; font-weight: 600; }
+.filter-count { margin-left: 6rpx; font-size: 21rpx; opacity: 0.75; }
+.my-card { background-color: #fff; border-radius: 24rpx; padding: 20rpx; margin-bottom: 22rpx; box-shadow: 0 6rpx 20rpx rgba(31, 41, 55, 0.05); }
 .card-top { display: flex; flex-direction: row; }
-.cover { width: 190rpx; height: 140rpx; border-radius: 16rpx; background-color: #eef1f7; }
-.info { flex: 1; min-width: 0; margin-left: 18rpx; }
-.title { display: block; font-size: 29rpx; font-weight: 600; color: #1f2430; }
-.meta { display: block; margin-top: 8rpx; font-size: 22rpx; color: #8a94a6; }
-.status-row { display: flex; flex-direction: row; align-items: center; margin-top: 12rpx; }
-.points { margin-left: 12rpx; font-size: 21rpx; color: #f59e0b; }
-.action-row { display: flex; flex-direction: row; align-items: center; margin-top: 18rpx; padding-top: 16rpx; border-top: 1rpx solid #f4f6fa; }
-.time-text { font-size: 21rpx; color: #b6bfcc; }
-.btn-group { margin-left: auto; display: flex; flex-direction: row; }
-.btn-group .btn { margin-left: 12rpx; width: auto; }
-.empty-wrap { background-color: #fff; border-radius: 24rpx; }
+.mc-cover { width: 200rpx; height: 146rpx; border-radius: 16rpx; flex-shrink: 0; background-color: #eef1f7; }
+.mc-info { flex: 1; min-width: 0; margin-left: 18rpx; }
+.mc-title-row { display: flex; flex-direction: row; align-items: flex-start; }
+.mc-title { flex: 1; min-width: 0; font-size: 29rpx; font-weight: 700; color: #1f2430; line-height: 1.35; }
+.mc-status { margin-left: 12rpx; flex-shrink: 0; font-size: 20rpx; padding: 4rpx 12rpx; border-radius: 16rpx; white-space: nowrap; }
+.st-signup { background-color: #e9f8ee; color: #16a34a; }
+.st-closed { background-color: #fff5e6; color: #b45309; }
+.st-ongoing { background-color: #eaf1ff; color: #3b6ef6; }
+.st-finished { background-color: #f1f3f8; color: #5b6577; }
+.mc-line { display: block; margin-top: 5rpx; font-size: 22rpx; color: #8a94a6; line-height: 1.45; }
+.mc-tags { display: flex; flex-direction: row; align-items: center; margin-top: 8rpx; }
+.mc-points { font-size: 22rpx; color: #f59e0b; font-weight: 600; }
+.mc-role { margin-left: 14rpx; font-size: 21rpx; color: #3b6ef6; background-color: #eaf1ff; padding: 2rpx 10rpx; border-radius: 12rpx; }
+.mc-role.owner { color: #7c3aed; background-color: #f1eaff; }
+.card-foot { display: flex; flex-direction: row; align-items: center; justify-content: space-between; margin-top: 14rpx; padding-top: 14rpx; border-top: 1rpx solid #f1f4f9; }
+.foot-hint { font-size: 21rpx; color: #9aa3b2; flex: 1; min-width: 0; margin-right: 12rpx; }
+.action-btn { width: 210rpx; height: 60rpx; border-radius: 30rpx; font-size: 24rpx; flex-shrink: 0; }
+.empty-wrap { background-color: #fff; border-radius: 24rpx; margin-bottom: 20rpx; }
+
+.att-sheet { background-color: #fff; border-radius: 28rpx 28rpx 0 0; padding: 24rpx 28rpx calc(30rpx + env(safe-area-inset-bottom)); max-height: 86vh; overflow-y: auto; box-sizing: border-box; }
+.att-head { display: flex; flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 14rpx; }
+.att-heading { font-size: 32rpx; font-weight: 700; color: #1f2430; }
+.att-close { font-size: 24rpx; color: #3b6ef6; padding: 8rpx; }
+.att-card { display: flex; flex-direction: row; background-color: #f7f9fd; border-radius: 20rpx; padding: 16rpx; }
+.att-cover { width: 150rpx; height: 108rpx; border-radius: 12rpx; background-color: #eef1f7; flex-shrink: 0; }
+.att-info { flex: 1; min-width: 0; margin-left: 14rpx; }
+.att-title-row { display: flex; flex-direction: row; align-items: flex-start; }
+.att-name { flex: 1; min-width: 0; font-size: 27rpx; font-weight: 700; color: #1f2430; line-height: 1.35; }
+.att-status { margin-left: 10rpx; flex-shrink: 0; font-size: 20rpx; padding: 4rpx 12rpx; border-radius: 16rpx; white-space: nowrap; }
+.att-line { display: block; margin-top: 4rpx; font-size: 21rpx; color: #8a94a6; line-height: 1.45; }
+.att-tags { display: flex; flex-direction: row; align-items: center; margin-top: 8rpx; }
+.att-points { font-size: 21rpx; color: #f59e0b; font-weight: 600; }
+.att-role { margin-left: 12rpx; font-size: 20rpx; color: #7c3aed; }
+.att-signin { display: flex; flex-direction: column; align-items: center; margin-top: 20rpx; padding: 22rpx 16rpx; background-color: #f7f9fd; border-radius: 20rpx; }
+.att-label { font-size: 23rpx; color: #5b6577; font-weight: 600; }
+.att-code .signin-code-big { margin: 12rpx 0 6rpx; font-size: 104rpx; font-weight: 800; letter-spacing: 22rpx; padding-left: 22rpx; color: #1f2430; line-height: 1.25; font-family: 'JetBrains Mono', 'Consolas', monospace; }
+.code-tip { font-size: 21rpx; color: #8a94a6; }
+.qr-img { width: 360rpx; height: 360rpx; margin-top: 14rpx; background-color: #fff; }
+.qr-tip { margin-top: 12rpx; font-size: 22rpx; color: #8a94a6; text-align: center; line-height: 1.5; }
+.qr-warn { margin-top: 10rpx; font-size: 21rpx; color: #ef4444; text-align: center; line-height: 1.5; }
+.att-tabs { display: flex; flex-direction: row; background-color: #f3f5f9; border-radius: 16rpx; padding: 6rpx; margin-top: 20rpx; }
+.att-tab { flex: 1; text-align: center; height: 58rpx; line-height: 58rpx; border-radius: 12rpx; font-size: 25rpx; color: #5b6577; }
+.att-tab.active { background-color: #fff; color: #3b6ef6; font-weight: 600; box-shadow: 0 2rpx 8rpx rgba(31, 41, 55, 0.06); }
+.att-loading { padding: 30rpx 0; text-align: center; color: #9aa3b2; font-size: 23rpx; }
+.att-empty { padding: 26rpx 0; text-align: center; color: #9aa3b2; font-size: 23rpx; }
+.participant { display: flex; flex-direction: row; align-items: center; padding: 16rpx 0; border-bottom: 1rpx solid #f1f4f9; }
+.p-info { flex: 1; min-width: 0; margin-left: 14rpx; }
+.p-name { display: block; font-size: 25rpx; font-weight: 600; color: #1f2430; }
+.p-meta { display: block; font-size: 21rpx; color: #8a94a6; }
+.stat-grid { display: flex; flex-direction: row; flex-wrap: wrap; margin-top: 18rpx; }
+.stat-cell { width: 25%; display: flex; flex-direction: column; align-items: center; padding: 12rpx 0; box-sizing: border-box; }
+.stat-value { font-size: 36rpx; font-weight: 700; color: #1f2430; }
+.stat-label { margin-top: 4rpx; font-size: 21rpx; color: #8a94a6; }
+
+@media screen and (min-width: 960px) {
+  .my-card { padding: 22px; }
+  .mc-title { font-size: 19px; }
+  .mc-line { font-size: 14px; }
+  .filter-tab { font-size: 15px; }
+  .mc-status { font-size: 13px; }
+  .action-btn { width: 140px; }
+  .att-sheet { max-height: 80vh; }
+  .qr-img { width: 260px; height: 260px; }
+  .att-code .signin-code-big { font-size: 84px; }
+}
 </style>

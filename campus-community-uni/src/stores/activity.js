@@ -99,7 +99,7 @@ export const useActivityStore = defineStore('activity', {
       const res = await del('/api/activities/' + id)
       // 同步清理本地缓存，避免列表/我的报名/收藏残留已删除活动
       this.list = this.list.filter((a) => a.id !== id)
-      this.myActivities = this.myActivities.filter((a) => a.id !== id)
+      this.myActivities = this.myActivities.filter((a) => a.id !== id && a.activityId !== id)
       this.myEnrollments = this.myEnrollments.filter((e) => e.activityId !== id)
       if (this.detail && this.detail.id === id) {
         this.detail = null
@@ -163,8 +163,9 @@ export const useActivityStore = defineStore('activity', {
     },
 
     async fetchMyActivities() {
-      const list = await get('/api/activities', { mine: 1, page: 1, pageSize: 50 })
-      this.myActivities = list.list || []
+      // 「我的活动」：我报名的（参与者）+ 我发布的（负责人）统一列表（含角色 / 阶段 / 签到评价状态）
+      const list = await get('/api/my/activities')
+      this.myActivities = list || []
       return this.myActivities
     }
   }

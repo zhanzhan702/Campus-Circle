@@ -27,7 +27,7 @@
       <!-- 数据概览 -->
       <view class="stats-card">
         <stat-item label="我的动态" :value="overview.posts" color="#3b6ef6" @click="go('/pages/mine/posts')"></stat-item>
-        <stat-item label="我的报名" :value="overview.enrollments" color="#16a34a" @click="go('/pages/mine/enrollments')"></stat-item>
+        <stat-item label="我的活动" :value="overview.activities || overview.enrollments" color="#16a34a" @click="go('/pages/mine/enrollments')"></stat-item>
         <stat-item label="我的收藏" :value="overview.favorites" color="#f59e0b" @click="go('/pages/mine/favorites')"></stat-item>
         <stat-item label="未读消息" :value="overview.notifications" color="#db2777" @click="goNotice"></stat-item>
       </view>
@@ -42,8 +42,8 @@
         </view>
         <view class="menu-item" @click="go('/pages/mine/enrollments')">
           <view class="menu-icon" style="background-color: #e9f8ee"><so-icon type="calendar" size="17" color="#16a34a"></so-icon></view>
-          <text class="menu-text">我的报名</text>
-          <text class="menu-extra">{{ overview.enrollments }} 个</text>
+          <text class="menu-text">我的活动</text>
+          <text class="menu-extra">{{ overview.activities || overview.enrollments }} 个</text>
           <so-icon type="right" size="14" color="#c3cad6"></so-icon>
         </view>
         <view class="menu-item" @click="go('/pages/mine/favorites')">
@@ -64,12 +64,6 @@
         <view class="menu-item" @click="go('/pages/teacher/activity-edit')">
           <view class="menu-icon" style="background-color: #eaf1ff"><so-icon type="plus" size="17" color="#3b6ef6"></so-icon></view>
           <text class="menu-text">发布活动</text>
-          <so-icon type="right" size="14" color="#c3cad6"></so-icon>
-        </view>
-        <view class="menu-item" @click="go('/pages/teacher/activity-manage')">
-          <view class="menu-icon" style="background-color: #e9f8ee"><so-icon type="list" size="17" color="#16a34a"></so-icon></view>
-          <text class="menu-text">活动管理</text>
-          <text class="menu-extra">报名名单 / 签到统计</text>
           <so-icon type="right" size="14" color="#c3cad6"></so-icon>
         </view>
       </view>

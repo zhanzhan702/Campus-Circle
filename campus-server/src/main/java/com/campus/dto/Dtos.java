@@ -180,6 +180,7 @@ public final class Dtos {
         map.put("maxParticipants", zero(activity.getMaxParticipants()));
         map.put("points", zero(activity.getPoints()));
         map.put("needSignin", Boolean.TRUE.equals(activity.getNeedSignin()));
+        map.put("signinType", "qr".equals(activity.getSigninType()) ? "qr" : "code");
         map.put("displayStatus", displayStatus(activity, LocalDateTime.now()));
         map.put("signupCount", signupCount);
         map.put("likeCount", likeCount);

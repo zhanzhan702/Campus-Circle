@@ -87,19 +87,16 @@
           <so-icon type="chatbubble" size="18" color="#5b6577"></so-icon>
           <text class="bottom-text">咨询</text>
         </view>
-        <view v-if="isManager" class="manager-actions">
+        <view v-if="isOwner" class="manager-actions">
           <view v-if="canDeleteActivity" class="btn btn-danger btn-sm delete-btn" @click="removeActivity">删除</view>
-          <view class="btn btn-ghost btn-sm manage-btn" @click="goManage">管理</view>
+          <view class="btn btn-ghost btn-sm manage-btn" @click="goManage">签到情况</view>
         </view>
         <template v-else>
-          <view v-if="enrollmentStatus === 'checked_in'" class="btn btn-primary btn-sm manage-btn" @click="goEvaluate">
-            去评价
-          </view>
-          <view v-else-if="canSignin" class="btn btn-primary btn-sm manage-btn" @click="goSignin">去签到</view>
-          <view v-else-if="detail.enrolled" class="btn btn-plain btn-sm manage-btn" @click="cancelEnroll">取消报名</view>
-          <view v-else-if="detail.displayStatus === 'signup'" class="btn btn-primary btn-sm manage-btn" @click="goSignup">立即报名</view>
-          <view v-else-if="detail.displayStatus === 'ongoing'" class="btn btn-plain btn-sm manage-btn">报名已截止</view>
-          <view v-else class="btn btn-plain btn-sm manage-btn">已结束</view>
+          <view
+            class="btn btn-sm manage-btn"
+            :class="[studentAction.cls, { 'btn-disabled': studentAction.disabled }]"
+            @click="handleStudentAction"
+          >{{ studentAction.text }}</view>
         </template>
       </view>
     </template>
@@ -154,15 +151,48 @@ const canDeleteActivity = computed(() => {
   return true
 })
 
-const canSignin = computed(() => {
-  if (!detail.value) return false
-  return (
-    detail.value.displayStatus === 'ongoing' &&
-    detail.value.needSignin &&
-    detail.value.enrollment &&
-    detail.value.enrollment.status === 'enrolled'
-  )
+// 活动创建者（或管理员）即为「负责人」：底部显示删除 / 签到情况
+const isOwner = computed(() => {
+  const d = detail.value
+  if (!d || !isManager.value) return false
+  return auth.isAdmin || !!(d.creator && d.creator.id === auth.userId)
 })
+
+// 学生操作按钮的统一状态机（与「我的活动」列表保持一致）：
+// 报名截止前可取消报名；截止后→签到（未开始/已结束禁用）；签到后→评价（未结束禁用）；已评价→已评价
+const studentAction = computed(() => {
+  const d = detail.value
+  if (!d || isOwner.value) return { type: 'none', text: '', cls: 'btn-plain', disabled: true }
+  const now = Date.now()
+  const start = parseTime(d.startTime)
+  const end = parseTime(d.endTime)
+  const deadline = parseTime(d.signupDeadline)
+  const status = d.enrollment ? d.enrollment.status : ''
+  if (status === 'checked_in') {
+    if (d.evaluated) return { type: 'none', text: '已评价', cls: 'btn-plain', disabled: true }
+    if (now < end) return { type: 'evaluate', text: '去评价', cls: 'btn-primary', disabled: true }
+    return { type: 'evaluate', text: '去评价', cls: 'btn-primary', disabled: false }
+  }
+  if (d.enrolled) {
+    if (now < deadline) return { type: 'cancel', text: '取消报名', cls: 'btn-plain', disabled: false }
+    if (!d.needSignin) return { type: 'none', text: '已报名', cls: 'btn-plain', disabled: true }
+    if (now < start) return { type: 'signin', text: '去签到', cls: 'btn-primary', disabled: true }
+    if (now <= end) return { type: 'signin', text: '去签到', cls: 'btn-primary', disabled: false }
+    return { type: 'none', text: '已结束', cls: 'btn-plain', disabled: true }
+  }
+  if (d.displayStatus === 'signup') return { type: 'signup', text: '立即报名', cls: 'btn-primary', disabled: false }
+  if (d.displayStatus === 'ongoing') return { type: 'none', text: '报名已截止', cls: 'btn-plain', disabled: true }
+  return { type: 'none', text: '已结束', cls: 'btn-plain', disabled: true }
+})
+
+function handleStudentAction() {
+  const action = studentAction.value
+  if (!action || action.disabled) return
+  if (action.type === 'signup') goSignup()
+  else if (action.type === 'cancel') cancelEnroll()
+  else if (action.type === 'signin') goSignin()
+  else if (action.type === 'evaluate') goEvaluate()
+}
 
 onLoad((options) => {
   id.value = Number(options.id || 0)
@@ -208,7 +238,7 @@ function goEvaluate() {
 }
 
 function goManage() {
-  uni.navigateTo({ url: '/pages/teacher/activity-manage?id=' + id.value })
+  uni.navigateTo({ url: '/pages/mine/enrollments?manage=' + id.value })
 }
 
 function removeActivity() {
