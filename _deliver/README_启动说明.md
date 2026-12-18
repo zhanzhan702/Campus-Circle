@@ -47,7 +47,8 @@ java -Dfile.encoding=UTF-8 -jar target/campus-server.jar
 ```bash
 cd campus-community-uni
 npm install        # 若 node_modules 未随包提供
-npm run dev:h5     # 启动 H5 开发服务器
+npm run dev        # 等价 npm run dev:h5；启动后终端自动打印手机局域网访问地址
+# 或 npm run dev:h5
 ```
 
 浏览器打开 **http://localhost:5181**。H5 已配置 hash 路由，可直接访问
@@ -61,6 +62,8 @@ npm run dev:h5     # 启动 H5 开发服务器
 2. 在项目根目录双击 `局域网访问.bat`（或执行 `powershell -ExecutionPolicy Bypass -File .\局域网访问.ps1`），脚本会列出本机局域网 IP、手机访问地址 `http://<电脑IP>:5181`，并自测前端/后端连通性；
 3. 手机浏览器打开该地址并登录即可（例如 `http://192.168.1.23:5181`）；不要用 `localhost`；
 4. 手机打不开时：关闭 VPN/代理，确认路由器未开 AP 隔离，并用管理员终端执行 `局域网访问.bat -Firewall` 为 5181/3100 添加专用网络入站规则。
+
+> 局域网访问：`npm run dev` 启动就绪后，终端会打印「校园圈 · 手机 / 局域网访问」提示框（真实网卡 IP，自动跳过 WSL/Hyper-V 虚拟网卡），直接给出 `http://<电脑IP>:5181`；与 `局域网访问.bat` 结果一致，无需手查 IP。
 
 > 实时推送：登录后前端自动连接 `ws://<当前主机>:3100/ws?token=<JWT>`（复用 3100 端口，无需额外配置/端口）；25 秒心跳、断线自动重连，离线期间的新消息/新通知在进入页面或重连后由 REST 补齐。
 

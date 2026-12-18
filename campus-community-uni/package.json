@@ -4,6 +4,7 @@
   "private": true,
   "description": "《前端全栈开发技术》期末项目：校园圈——校园信息与活动交互平台（uni-app + Vue 3 + Pinia）",
   "scripts": {
+    "dev": "uni",
     "dev:h5": "uni",
     "build:h5": "uni build",
     "dev:mp-weixin": "uni -p mp-weixin",
