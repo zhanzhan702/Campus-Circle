@@ -8,6 +8,9 @@ import com.campus.repository.PostRepository;
 import com.campus.repository.UserRepository;
 import com.campus.security.JwtUtil;
 import com.campus.security.LoginUser;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -112,6 +115,27 @@ public class AuthService {
                 .orElseThrow(() -> new ApiException(404, "用户不存在"));
         long postCount = postRepository.countByUserIdAndStatus(id, "approved");
         return Dtos.userProfile(user, postCount);
+    }
+
+    /** 首页搜索栏的用户搜索：姓名 / 学号工号 / 学院 / 班级；空关键词返回空列表 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> searchUsers(String keyword, int page, int pageSize) {
+        int safePage = Math.max(1, page);
+        int safeSize = Math.min(Math.max(1, pageSize), 50);
+        String kw = keyword == null ? "" : keyword.trim();
+        if (kw.isEmpty()) {
+            return Dtos.page(List.of(), 0, safePage, safeSize);
+        }
+        Pageable pageable = PageRequest.of(safePage - 1, safeSize);
+        Page<User> result = userRepository.searchPublic(kw, pageable);
+        List<Map<String, Object>> data = result.getContent().stream().map(user -> {
+            Map<String, Object> item = Dtos.userWithClass(user);
+            item.put("account", user.getAccount());
+            item.put("role", user.getRole());
+            item.put("bio", user.getBio());
+            return item;
+        }).toList();
+        return Dtos.page(data, result.getTotalElements(), safePage, safeSize);
     }
 
     @Transactional(readOnly = true)

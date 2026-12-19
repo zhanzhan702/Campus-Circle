@@ -191,6 +191,7 @@
 | 方法 | 路径 | 说明 | 响应 |
 | --- | --- | --- | --- |
 | GET | `/api/users/{id}` | 用户公开资料 | `{id, account, name, role, college, className, bio, avatarColor, points, postCount}` |
+| GET | `/api/users/search` | 首页搜索栏的用户搜索（登录用户） | 参数 `keyword,page,pageSize`（pageSize≤50）；分页对象 `{list:[{id,name,avatarColor,account,role,college,className,bio}],total,page,pageSize}`；仅启用账号，关键词匹配**姓名 / 学号工号 / 学院 / 班级**，姓名完全匹配优先、其次前缀匹配；空关键词返回空列表 |
 | POST | `/api/activities/{id}/favorite` | 活动收藏/取消 | `{favorited, favoriteCount}` |
 
 ### 12.2 `/api/my/*` 返回结构
@@ -259,7 +260,7 @@
 
 ## 13. WebSocket 实时推送 `/ws`
 
-私信与系统通知在业务事务提交后，通过原生 WebSocket 推送给在线用户。推送是「尽力而为」的增强通道：离线或断开时消息/通知已写入数据库，前端仍通过现有 REST 接口在进入页面、下拉刷新或重连后拉取（新增补签等接口后共 57 个 REST 接口，原有接口与返回结构保持兼容）。
+私信与系统通知在业务事务提交后，通过原生 WebSocket 推送给在线用户。推送是「尽力而为」的增强通道：离线或断开时消息/通知已写入数据库，前端仍通过现有 REST 接口在进入页面、下拉刷新或重连后拉取（新增补签、用户搜索等接口后共 58 个 REST 接口，原有接口与返回结构保持兼容）。
 
 **连接**
 

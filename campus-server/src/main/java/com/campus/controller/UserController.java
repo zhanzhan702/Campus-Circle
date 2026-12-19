@@ -4,6 +4,7 @@ import com.campus.service.AuthService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
@@ -19,6 +20,13 @@ public class UserController {
 
     public UserController(AuthService authService) {
         this.authService = authService;
+    }
+
+    @GetMapping("/search")
+    public Map<String, Object> search(@RequestParam(required = false) String keyword,
+                                      @RequestParam(defaultValue = "1") int page,
+                                      @RequestParam(defaultValue = "20") int pageSize) {
+        return authService.searchUsers(keyword, page, pageSize);
     }
 
     @GetMapping("/{id}")

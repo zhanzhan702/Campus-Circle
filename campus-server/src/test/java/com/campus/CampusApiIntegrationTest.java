@@ -671,6 +671,49 @@ class CampusApiIntegrationTest {
                 .andExpect(content -> assertThat(body(content)).doesNotContain(recTitle).doesNotContain("管理员不应收到活动推荐"));
     }
 
+    @Test
+    void publicUserSearchFindsStudentsByKeyword() throws Exception {
+        String studentToken = login("20240101", "123456");
+
+        // 按姓名搜索（精确/前缀优先）
+        MvcResult byName = mockMvc.perform(get("/api/users/search").param("keyword", "林晓雨").param("page", "1").param("pageSize", "20")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        List<Map<String, Object>> nameList = JsonPath.read(body(byName), "$.list");
+        assertThat(nameList).isNotEmpty();
+        assertThat(nameList.get(0).get("name")).isEqualTo("林晓雨");
+        assertThat(body(byName)).doesNotContain("password");
+        assertThat(((Number) JsonPath.read(body(byName), "$.total")).intValue()).isGreaterThanOrEqualTo(1);
+
+        // 按学号搜索
+        MvcResult byAccount = mockMvc.perform(get("/api/users/search").param("keyword", "20240101")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        List<Map<String, Object>> accountList = JsonPath.read(body(byAccount), "$.list");
+        assertThat(accountList).anyMatch(u -> "林晓雨".equals(u.get("name")));
+
+        // 按学院搜索
+        MvcResult byCollege = mockMvc.perform(get("/api/users/search").param("keyword", "计算机")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        List<Map<String, Object>> collegeList = JsonPath.read(body(byCollege), "$.list");
+        assertThat(collegeList).anyMatch(u -> "林晓雨".equals(u.get("name")));
+
+        // 空关键词返回空列表（不返回全部用户）
+        mockMvc.perform(get("/api/users/search").param("keyword", "")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.list.length()").value(0));
+
+        // 未登录不可访问
+        mockMvc.perform(get("/api/users/search").param("keyword", "林晓雨"))
+                .andExpect(status().isUnauthorized());
+    }
+
     // ------------------------------------------------------------------ 删除活动（报名未截止）
 
     @Test

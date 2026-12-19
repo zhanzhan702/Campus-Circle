@@ -25,4 +25,21 @@ public interface UserRepository extends JpaRepository<User, Long> {
                or u.account like concat('%', :keyword, '%')
             """)
     Page<User> search(@Param("keyword") String keyword, Pageable pageable);
+
+    /**
+     * 首页搜索栏使用的公开用户搜索：只返回启用账号，支持姓名 / 学号工号 / 学院 / 班级；
+     * 姓名完全匹配优先，其次是姓名前缀匹配，其余按 id 升序。
+     */
+    @Query("""
+            select u from User u
+            where u.status = 1
+              and (u.name like concat('%', :keyword, '%')
+                   or u.account like concat('%', :keyword, '%')
+                   or u.college like concat('%', :keyword, '%')
+                   or u.className like concat('%', :keyword, '%'))
+            order by case when u.name = :keyword then 0
+                          when u.name like concat(:keyword, '%') then 1
+                          else 2 end, u.id asc
+            """)
+    Page<User> searchPublic(@Param("keyword") String keyword, Pageable pageable);
 }

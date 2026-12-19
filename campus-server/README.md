@@ -72,7 +72,7 @@ campus-server/
 ```powershell
 cd "D:\Code\vite\期末项目考核\campus-server"
 
-# 1) 测试（19 个用例：JwtUtil 6 个 + MockMvc/H2 集成 11 个 + WebSocket 集成 2 个）
+# 1) 测试（20 个用例：JwtUtil 6 个 + MockMvc/H2 集成 12 个 + WebSocket 集成 2 个）
 & "D:\maven-3.9.15\apache-maven-3.9.15\bin\mvn.cmd" -q -DskipTests=false test
 
 # 2) 打包
@@ -97,7 +97,7 @@ java -Dfile.encoding=UTF-8 -jar target\campus-server.jar
 
 ## 六、接口
 
-完整接口契约见 [API.md](API.md)，共 11 个控制器、57 个路由，主要分组：
+完整接口契约见 [API.md](API.md)，共 11 个控制器、58 个路由，主要分组：
 
 `/api/auth`、`/api/users`、`/api/posts`、`/api/topics`、`/api/activities`、`/api/messages`、
 `/api/notifications`、`/api/announcements`、`/api/admin`、`/api/my`、`/api/home`、`/api/upload`。
@@ -126,7 +126,8 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1
 报名→签到（signinCode）→评价→积分、私信未读 +1、通知已读、图片上传与 `/uploads/**` 静态访问、
 管理员统计、CORS 等。最近一次结果：**PASS 60 / FAIL 0**（见 `scripts/verify-report.txt`）。
 
-另执行 `mvn test`：**19 / 19 通过**（JUnit 5 + MockMvc + H2 + JDK WebSocket 客户端；集成测试含活动删除、级联清理、活动点赞、WebSocket 握手鉴权与实时推送、签到时间窗/评价时间/取消截止/签到方式/我的活动、补签申请与审核全流程、活动推荐通知的角色过滤）。
+另执行 `mvn test`：**20 / 20 通过**（JUnit 5 + MockMvc + H2 + JDK WebSocket 客户端；集成测试含活动删除、级联清理、活动点赞、WebSocket 握手鉴权与实时推送、签到时间窗/评价时间/取消截止/签到方式/我的活动、补签申请与审核全流程、活动推荐通知的角色过滤、公开用户搜索）。
+- `GET /api/users/search?keyword=&page=&pageSize=`：首页搜索栏的公开用户搜索（仅启用账号；匹配姓名、学号/工号、学院、班级；姓名完全匹配优先；空关键词返回空列表）。
 - **活动推荐只发给学生**：DataInitializer 不再给教师/管理员生成活动推荐；`NotificationService.create/broadcast` 对标题以「活动推荐」开头的通知跳过 teacher/admin（不落库、不推送）；init.sql / seed_data.sql 已移除教师和管理员的这两条活动推荐通知。
 
 ## 八、常见问题
