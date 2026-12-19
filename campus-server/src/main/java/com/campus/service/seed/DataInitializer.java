@@ -455,9 +455,12 @@ public class DataInitializer implements CommandLineRunner {
             notification.setCreateTime(hoursAgo(2 + k * 3));
             notifications.add(notification);
         }
-        // 其他用户少量通知
+        // 其他学生少量通知：活动推荐只面向学生，不向教师/管理员推送
         for (User user : allUsers) {
             if (user.getId().equals(demo.getId())) {
+                continue;
+            }
+            if (!"student".equals(user.getRole())) {
                 continue;
             }
             Notification notification = new Notification();

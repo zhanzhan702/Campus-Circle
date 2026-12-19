@@ -243,7 +243,7 @@
 - `POST /api/admin/posts/{id}/review`：body `{action:"approve"|"reject"|"hide", reason}`；
   `approve` 后 `status=approved`，`reject→rejected`、`hide→hidden`，并给作者写 `type=admin` 通知（`refType=post, refId=动态id`）。
 - `POST /api/admin/notifications`：body `{title, content, target:"all"|"role"|"user", role, userId}`，
-  给目标用户批量写入 `type=system` 通知，返回 `{count, success}`。
+  给目标用户批量写入 `type=system` 通知，返回 `{count, success}`。标题以「活动推荐」开头时只向学生发送：`target=role` 指定 teacher/admin 返回 `count=0`；`all` 或指定用户时自动跳过教师与管理员（不写通知、不做 WebSocket 推送），学生照常收到。
 - `GET /api/admin/statistics`：`{users, posts, activities, pendingPosts}`（真实统计）。
 
 ### 12.7 其他约定

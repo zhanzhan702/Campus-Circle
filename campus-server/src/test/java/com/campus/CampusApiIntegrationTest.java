@@ -625,6 +625,52 @@ class CampusApiIntegrationTest {
                 .andExpect(jsonPath("$.evaluated").value(true));
     }
 
+    @Test
+    void activityRecommendationNotificationSkipsTeacherAndAdmin() throws Exception {
+        String adminToken = login("admin", "123456");
+        String teacherToken = login("teacher", "123456");
+        String studentToken = login("20240101", "123456");
+
+        // 指定教师角色发送「活动推荐」：不创建、不推送，返回 count=0
+        mockMvc.perform(post("/api/admin/notifications")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"活动推荐\",\"content\":\"教师不应收到活动推荐\",\"target\":\"role\",\"role\":\"teacher\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(0));
+        // 指定管理员角色发送「活动推荐」：同样被过滤
+        mockMvc.perform(post("/api/admin/notifications")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"活动推荐\",\"content\":\"管理员不应收到活动推荐\",\"target\":\"role\",\"role\":\"admin\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(0));
+
+        // 广播给全体：学生照常收到，教师 / 管理员被跳过
+        String recTitle = "活动推荐-角色过滤-" + System.currentTimeMillis();
+        MvcResult sent = mockMvc.perform(post("/api/admin/notifications")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"" + recTitle + "\",\"content\":\"只给学生看\",\"target\":\"all\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        int count = ((Number) JsonPath.read(body(sent), "$.count")).intValue();
+        assertThat(count).isGreaterThanOrEqualTo(1);
+
+        mockMvc.perform(get("/api/notifications").param("pageSize", "100")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(content -> assertThat(body(content)).contains(recTitle));
+        mockMvc.perform(get("/api/notifications").param("pageSize", "100")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(content -> assertThat(body(content)).doesNotContain(recTitle).doesNotContain("教师不应收到活动推荐"));
+        mockMvc.perform(get("/api/notifications").param("pageSize", "100")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(content -> assertThat(body(content)).doesNotContain(recTitle).doesNotContain("管理员不应收到活动推荐"));
+    }
+
     // ------------------------------------------------------------------ 删除活动（报名未截止）
 
     @Test

@@ -77,6 +77,13 @@ public class NotificationService {
     /** 写一条通知（供各业务调用） */
     @Transactional
     public void create(Long userId, String type, String title, String content, String refType, Long refId) {
+        if (isActivityRecommendation(title)) {
+            User recipient = userRepository.findById(userId).orElse(null);
+            // 活动推荐只面向学生：教师 / 管理员不接收保存，也不实时推送
+            if (recipient == null || !"student".equals(recipient.getRole())) {
+                return;
+            }
+        }
         Notification notification = new Notification();
         notification.setUserId(userId);
         notification.setType(type);
@@ -117,6 +124,10 @@ public class NotificationService {
         LocalDateTime now = LocalDateTime.now();
         List<Notification> list = new ArrayList<>(targets.size());
         for (User user : targets) {
+            // 活动推荐只面向学生：广播 / 按角色 / 指定用户发送时都跳过教师与管理员
+            if (isActivityRecommendation(title) && !"student".equals(user.getRole())) {
+                continue;
+            }
             Notification notification = new Notification();
             notification.setUserId(user.getId());
             notification.setType("system");
@@ -129,5 +140,9 @@ public class NotificationService {
         notificationRepository.saveAll(list);
         realtimePushService.notificationsCreated(list);
         return list.size();
+    }
+
+    private static boolean isActivityRecommendation(String title) {
+        return title != null && title.trim().startsWith("活动推荐");
     }
 }
