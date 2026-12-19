@@ -20,7 +20,7 @@
 campus-community-uni/
 ├── index.html
 ├── vite.config.js                # 端口 5181、轮询监听（避免 Windows EBUSY）
-├── package.json                  # dev:h5 / build:h5 / dev:mp-weixin / build:mp-weixin
+├── package.json                  # dev:h5 / build:h5 / dev:mp-weixin / build:mp-weixin / dev:app / build:app
 └── src/
     ├── main.js                   # createSSRApp + Pinia 挂载
     ├── App.vue                   # 全局主题变量、启动恢复登录态、未读数同步
@@ -106,9 +106,42 @@ npm run build:h5
 
 # 微信小程序构建 → dist/build/mp-weixin（用微信开发者工具导入）
 npm run build:mp-weixin
+
+# App 构建 → dist/build/app（用 HBuilderX 导入 / 运行 / 云打包）
+npm run build:app
 ```
 
 后端地址由 `src/common/config.js` 的 `resolveBaseUrl()` 决定：H5 页面按当前访问主机名自动拼出 `http://<主机名>:3100`（手机用 `http://<电脑IP>:5181` 打开页面时，接口和图片自动走 `http://<电脑IP>:3100`，无需改代码）；可用环境变量 `VITE_API_BASE` 显式覆盖；小程序等非 H5 环境回退 `http://localhost:3100`。
+
+### 部署到微信小程序 / App 端
+
+> **关键：`VITE_API_BASE` 是构建时写入的。** 小程序与 App 等非 H5 环境没有 `window.location`，未设置环境变量时 `resolveBaseUrl()` 会回退 `http://localhost:3100`（手机上的 localhost 是手机自己，必然连不上）。先准备一个手机能访问的后端地址（正式发布建议 HTTPS 域名），再执行对应构建命令；之后修改地址必须重新构建。
+
+**共同后端（HTTPS 反向代理）**：把 `campus-server/target/campus-server.jar` 部署到服务器，保持 MySQL、`uploads/` 持久化；用 Nginx 将 `https://api.your-domain.com` 的 `/api/`、`/uploads/` 转到后端 3100，`/ws` 额外加 WebSocket 升级头（`proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"`），`client_max_body_size` 至少 10m。生产环境请用环境变量覆盖数据库密码与 `APP_JWT_SECRET`，不要沿用演示默认值。然后在下面命令里把 `VITE_API_BASE` 改成该 HTTPS 域名（末尾不要带 `/`）。
+
+**微信小程序**
+1. 编辑 `src/manifest.json` 的 `mp-weixin.appid` 为你的小程序 AppID（当前为空，构建出的 `project.config.json` 是 `touristappid`，游客号不能上传）。
+2. PowerShell 执行：
+   ```powershell
+   $env:VITE_API_BASE = 'https://api.your-domain.com'
+   npm run build:mp-weixin
+   ```
+3. 微信开发者工具 → 导入项目 → 目录选择 `campus-community-uni/dist/build/mp-weixin` → 填入 AppID → 编译/预览。
+4. **本地联调（可选）**：`$env:VITE_API_BASE = 'http://<电脑局域网IP>:3100'` 重新构建；开发者工具「详情 → 本地设置」勾选「不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书」。`manifest.json` 已设 `urlCheck:false`。`uni.scanCode` 二维码签到请用「预览」或「真机调试」在手机上测（模拟器没有摄像头）。
+5. **正式发布**：微信公众平台 → 开发管理 → 开发设置 → 服务器域名：`request`、`uploadFile`、`downloadFile` 合法域名填 `https://api.your-domain.com`，`socket` 合法域名填 `wss://api.your-domain.com`。开发者工具「上传」→ 微信公众号平台「版本管理」提交审核 → 发布。
+
+**App 端（Android / iOS）**
+1. 已加入 `@dcloudio/uni-app-plus` 依赖与 `dev:app` / `build:app` 脚本。PowerShell 执行：
+   ```powershell
+   $env:VITE_API_BASE = 'https://api.your-domain.com'
+   npm run build:app
+   ```
+   产物在 `dist/build/app`。
+2. 安装 HBuilderX 并登录 DCloud 账号 → 文件 → 导入 → 选择 `dist/build/app`（命令行构建产物）→ 可「运行到手机或模拟器」调试。
+3. 正式 App 需在 `src/manifest.json` 的顶层 `appid` 填入 DCloud AppID（当前为空，和微信小程序 AppID 不是同一个）；用 HBuilderX 的 manifest 可视化配置补应用图标、版本号、Android 包名/签名，并在 App 模块配置中确认 Camera / Barcode（相机、扫码）模块；iOS 还要填写相机用途描述。
+4. HBuilderX →「发行 → 原生 App-云打包」：Android 可用公共测试证书出测试 APK（正式发布用自有 keystore）；iOS 需要 Apple 开发者证书（.p12）与描述文件 / App Store Connect。安装到手机后首次扫码会弹出相机权限，请允许。
+5. 小程序与 App 的上传、审核、签名依赖你的微信 AppID / DCloud / Apple 账号，无法在无账号情况下自动完成；`VITE_API_BASE` 变化后记得重新构建。
+
 
 ### 手机 / 局域网访问
 
@@ -177,6 +210,7 @@ tabBar 未读红点与已读联动、通知类型与角色菜单的动态渲染�
 | --- | --- |
 | `npm run build:h5` | 成功 |
 | `npm run build:mp-weixin` | 成功（27 个页面均生成 wxml，可导入微信开发者工具） |
+| `npm run build:app` | 成功（dist/build/app，可导入 HBuilderX 运行 / 云打包） |
 | Chrome 无头端到端（390×844） | 18/18 交互断言通过，控制台 0 未处理异常 |
 | 活动删除专项（390×844） | 14/14 通过（管理页删除、详情页删除、不可删除提示、学生端 404、级联清理与通知） |
 | 活动点赞专项（390×844） | 6/6 通过（详情点赞/取消、数量与接口一致、列表卡片点赞数、底栏布局） |

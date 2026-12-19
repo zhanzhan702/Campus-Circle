@@ -199,6 +199,7 @@ npm run dev        # 等价于 npm run dev:h5；终端会打印手机局域网�
 | 活动推荐角色过滤专项 | API + CDP 端到端（教师/管理员/学生） | **9 / 9 通过**（教师/管理员消息页无活动推荐、学生仍有、广播 API 不创建也不推送） |
 | H5 构建           | `npm run build:h5`                    | 成功                                                                               |
 | 微信小程序构建    | `npm run build:mp-weixin`             | 成功（27 个页面均生成 wxml，可导入微信开发者工具）                                 |
+| App 端构建        | `npm run build:app`                   | 成功（dist/build/app，可导入 HBuilderX 运行 / 云打包）                              |
 | 报告一致性        | 渲染 PDF 后核对                       | 目录页码与正文 **0 处不一致**                                                      |
 
 复现命令：
@@ -216,7 +217,10 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1
 cd ..\campus-community-uni
 npm run build:h5
 npm run build:mp-weixin
+npm run build:app
 ```
+
+微信小程序与 App 的 AppID、合法域名、HBuilderX 云打包等部署步骤见 [前端 README 的部署章节](campus-community-uni/README.md#部署到微信小程序--app-端)。
 
 ---
 
@@ -279,8 +283,9 @@ npm run build:mp-weixin
 | 19  | `fix(message): 消息页空会话收到私信不显示对应会话…`                 | 消息 Store：message/connected 事件总是刷新会话列表，fetchConversations 加请求序号防旧响应覆盖         |
 | 20  | `fix(notifications): 活动推荐只发给学生，不推送教师/管理员…`         | 通知创建/广播按角色过滤、种子数据与 SQL 去掉教师/管理员的活动推荐、集成测试与角色验证               |
 | 21  | `feat(signin): 二维码签到页去掉签到码输入框，改用扫一扫接口…`        | 二维码签到页调用 `uni.scanCode`、二维码归属校验后自动签到、链接直开无输入确认、签到码页回归           |
+| 22  | `chore(build): 补齐 App 端编译依赖与小程序/App 部署说明…`          | 新增 `@dcloudio/uni-app-plus`、`dev:app` / `build:app` 脚本、微信小程序/App 部署步骤与域名注意事项 |
 
-- **版本标签**：`v1.0.0`（答辩交付版本）、`v1.1.0`（删除活动功能版本）、`v1.2.0`（活动点赞版本）、`v1.2.1`（手机局域网访问版本）、`v1.3.0`（WebSocket 实时推送版本）、`v1.3.1`（npm run dev 局域网地址提示）、`v1.3.2`（清理冗余局域网脚本）、`v1.4.0`（全局响应式布局）、`v1.5.0`（我的活动与二维码签到）、`v1.5.1`（桌面端图片框比例优化）、`v1.6.0`（补签申请与审核）、`v1.6.1`（消息页会话列表实时刷新修复）、`v1.6.2`（活动推荐只推学生）、`v1.7.0`（二维码签到页扫一扫）；`git tag -l` 可查看
+- **版本标签**：`v1.0.0`（答辩交付版本）、`v1.1.0`（删除活动功能版本）、`v1.2.0`（活动点赞版本）、`v1.2.1`（手机局域网访问版本）、`v1.3.0`（WebSocket 实时推送版本）、`v1.3.1`（npm run dev 局域网地址提示）、`v1.3.2`（清理冗余局域网脚本）、`v1.4.0`（全局响应式布局）、`v1.5.0`（我的活动与二维码签到）、`v1.5.1`（桌面端图片框比例优化）、`v1.6.0`（补签申请与审核）、`v1.6.1`（消息页会话列表实时刷新修复）、`v1.6.2`（活动推荐只推学生）、`v1.7.0`（二维码签到页扫一扫）、`v1.7.1`（App 构建支持与部署说明）；`git tag -l` 可查看
 - **忽略规则**：`node_modules/`、`dist/`、`target/`（含 jar）、`_video/frames/`（录制中间帧）、`_shots*/`（调试截图）、`_archive_旧排序项目/`、**`答辩材料/`（个人答辩准备资料）**、提交包 zip、本地日志与临时脚本均不入库；
   保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪约 317 个文件、约 20.5 MB。
 - 常用命令：
