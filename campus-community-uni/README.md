@@ -137,7 +137,7 @@ npm run build:mp-weixin
 - `auth`：token、user（role / points / avatarColor），`restore / login / register / fetchMe / updateProfile / logout`；
 - `feed`：动态列表 + 分页 + 话题 + 排序，点赞走**局部更新**（只改对应卡片的 liked / likeCount，不重拉列表）；
 - `activity`：活动列表与筛选、详情、报名/取消、**删除未截止活动（removeActivity，同步清理本地列表/我的报名缓存）**、**点赞/收藏（toggleLike/toggleFavorite，同步详情与列表缓存）**、签到、补签（applyMakeup / fetchMakeupRequests / reviewMakeup）、评价；`fetchMyActivities()` 走 `/api/my/activities`（我报名的 + 我发布的统一列表，含角色/阶段/签到评价/补签状态）；
-- `message`：私信会话、系统通知、两类未读数；WebSocket 实时事件接入（`utils/socket.js`：心跳、断线重连、事件订阅/分发）；
+- `message`：私信会话、系统通知、两类未读数；WebSocket 实时事件接入（`utils/socket.js`：心跳、断线重连、事件订阅/分发）；收到 `message` / 重连 `connected` 事件时总是刷新会话列表（空列表也刷新，避免「还没有私信」时收到第一条私信只增加未读角标却看不到会话）；`fetchConversations` 用 `conversationsSeq` 丢弃过期响应，防止并发拉取把新会话覆盖回旧列表；
 - `ui`：tabBar 红点（消息 Tab index=3）、全局 toast / confirm。
 
 ### 3. 组件与跨端适配
@@ -184,3 +184,4 @@ tabBar 未读红点与已读联动、通知类型与角色菜单的动态渲染�
 | 响应式布局专项（1440 / 1024 / 390） | 16/16 通过（桌面版心、首页两栏、活动两列、底栏对齐、tabBar 导航坞、手机端单栏无回归） |
 | 我的活动 / 二维码签到专项（1440 + 390） | 27/27 通过（四筛选、角色、按钮状态、取消/签到/评价、签到情况弹窗、扫码链接签到） |
 | 补签流程专项（1440 + 390，真实文件上传） | 30/30 通过（橙色待补签、理由/图片必填、审核通过/拒绝、已补签可评价、未参与不可重提、签到统计） |
+| 消息列表实时刷新专项 | 8/8 通过（空消息页收到第一条私信自动出现对应用户会话、摘要与未读数更新、历史消息可见、已读后未读角标消失） |

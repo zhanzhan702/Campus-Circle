@@ -17,7 +17,9 @@ export const useMessageStore = defineStore('message', {
     unreadMessages: 0,
     unreadNotifications: 0,
     socketInitialized: false,
-    loaded: false
+    loaded: false,
+    // 会话列表请求序号：并发请求时只允许最新一次返回覆盖列表，避免旧响应把新会话覆盖掉
+    conversationsSeq: 0
   }),
 
   getters: {
@@ -44,15 +46,17 @@ export const useMessageStore = defineStore('message', {
         this.socketInitialized = true
         onSocketEvent('connected', (data) => {
           this.applyUnreadCounts(data.unreadMessages, data.unreadNotifications)
+          // 初次连接 / 断线重连后同步会话列表，补齐离线期间到达的新会话或摘要
+          this.fetchConversations().catch(() => {})
         })
         onSocketEvent('unread', (data) => {
           this.applyUnreadCounts(data.unreadMessages, data.unreadNotifications)
         })
         onSocketEvent('message', (data) => {
           this.applyUnreadCounts(data.unreadMessages, data.unreadNotifications)
-          if (this.conversations.length) {
-            this.fetchConversations().catch(() => {})
-          }
+          // 不论当前列表是否为空（新账号/还没有任何会话）都要刷新；
+          // 否则空消息页收到第一条私信时，只会有未读角标却看不到对应会话
+          this.fetchConversations().catch(() => {})
         })
         onSocketEvent('notification', (data) => {
           this.applyUnreadCounts(data.unreadMessages, data.unreadNotifications)
@@ -82,8 +86,12 @@ export const useMessageStore = defineStore('message', {
     },
 
     async fetchConversations() {
+      const seq = ++this.conversationsSeq
       const list = await get('/api/messages/conversations')
+      // 已有更新的请求发出/返回（如 WS message 触发的刷新）时丢弃这次旧响应
+      if (seq !== this.conversationsSeq) return this.conversations
       this.conversations = list || []
+      this.loaded = true
       await this.refreshUnread()
       return this.conversations
     },
