@@ -10,16 +10,17 @@
       </view>
 
       <view class="field">
-        <text class="label">活动分类</text>
+        <text class="label">活动分类（可多选）</text>
         <view class="chips">
           <view
             v-for="item in categories"
-            :key="item"
+            :key="item.id"
             class="chip"
-            :class="{ active: form.category === item }"
-            @click="form.category = item"
-          >{{ item }}</view>
+            :class="{ active: form.categoryIds.includes(item.id) }"
+            @click="toggleCategory(item.id)"
+          >{{ item.name }}</view>
         </view>
+        <text class="signin-tip">可选择多个活动分类（已选 {{ form.categoryIds.length }} 个）</text>
       </view>
 
       <view class="field">
@@ -118,15 +119,15 @@
 
 <script setup>
 import { reactive, ref } from 'vue'
-import { ACTIVITY_CATEGORIES } from '@/common/config'
+import { onLoad } from '@dcloudio/uni-app'
 import { imageUrl } from '@/common/format'
-import { post, uploadImage } from '@/utils/request'
+import { get, post, uploadImage } from '@/utils/request'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 
 const auth = useAuthStore()
 const ui = useUiStore()
-const categories = ACTIVITY_CATEGORIES
+const categories = ref([])
 
 const startDate = ref('')
 const startTime = ref('')
@@ -138,7 +139,7 @@ const submitting = ref(false)
 
 const form = reactive({
   title: '',
-  category: ACTIVITY_CATEGORIES[1],
+  categoryIds: [],
   location: '',
   maxParticipants: '50',
   points: '10',
@@ -148,6 +149,24 @@ const form = reactive({
   cover: '',
   content: ''
 })
+
+onLoad(async () => {
+  try {
+    categories.value = (await get('/api/activity-categories')) || []
+    if (!form.categoryIds.length) {
+      const fallback = categories.value.find((item) => item.name === '志愿服务') || categories.value[0]
+      if (fallback) form.categoryIds = [fallback.id]
+    }
+  } catch (e) {
+    ui.toast(e.message)
+  }
+})
+
+function toggleCategory(id) {
+  const index = form.categoryIds.indexOf(id)
+  if (index >= 0) form.categoryIds.splice(index, 1)
+  else form.categoryIds.push(id)
+}
 
 function today(offset = 0) {
   const d = new Date(Date.now() + offset * 86400000)
@@ -184,11 +203,15 @@ async function submit() {
     ui.toast('请填写活动名称与地点')
     return
   }
+  if (!form.categoryIds.length) {
+    ui.toast('请选择至少一个活动分类')
+    return
+  }
   submitting.value = true
   try {
     const payload = {
       title: form.title.trim(),
-      category: form.category,
+      categoryIds: form.categoryIds,
       location: form.location.trim(),
       startTime: startDate.value + ' ' + startTime.value + ':00',
       endTime: endDate.value + ' ' + endTime.value + ':00',

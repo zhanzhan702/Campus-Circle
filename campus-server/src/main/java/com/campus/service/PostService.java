@@ -9,11 +9,13 @@ import com.campus.entity.Favorite;
 import com.campus.entity.Post;
 import com.campus.entity.PostComment;
 import com.campus.entity.PostLike;
+import com.campus.entity.Topic;
 import com.campus.entity.User;
 import com.campus.repository.FavoriteRepository;
 import com.campus.repository.PostCommentRepository;
 import com.campus.repository.PostLikeRepository;
 import com.campus.repository.PostRepository;
+import com.campus.repository.TopicRepository;
 import com.campus.repository.UserRepository;
 import com.campus.security.LoginUser;
 import org.springframework.data.domain.Page;
@@ -28,6 +30,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,19 +49,22 @@ public class PostService {
     private final FavoriteRepository favoriteRepository;
     private final PostCommentRepository postCommentRepository;
     private final NotificationService notificationService;
+    private final TopicRepository topicRepository;
 
     public PostService(PostRepository postRepository,
                        UserRepository userRepository,
                        PostLikeRepository postLikeRepository,
                        FavoriteRepository favoriteRepository,
                        PostCommentRepository postCommentRepository,
-                       NotificationService notificationService) {
+                       NotificationService notificationService,
+                       TopicRepository topicRepository) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.postLikeRepository = postLikeRepository;
         this.favoriteRepository = favoriteRepository;
         this.postCommentRepository = postCommentRepository;
         this.notificationService = notificationService;
+        this.topicRepository = topicRepository;
     }
 
     private static Long viewerId() {
@@ -137,13 +143,31 @@ public class PostService {
         if (!List.of("normal", "help", "lost").contains(type)) {
             type = "normal";
         }
-        String topic = request.topic() == null || request.topic().isBlank() ? null : request.topic().trim();
         Post post = new Post();
         post.setUserId(loginUser.id());
         post.setContent(content);
         post.setImages(String.join(",", images));
-        post.setTopic(topic);
         post.setType(type);
+        // 话题多对多：优先使用 topicIds；旧客户端只传 topic 字符串时按名称查找/创建并写回兼容字段
+        Set<Topic> topicSet = new LinkedHashSet<>();
+        if (request.topicIds() != null && !request.topicIds().isEmpty()) {
+            for (Long topicId : new LinkedHashSet<>(request.topicIds())) {
+                if (topicId == null) continue;
+                Topic found = topicRepository.findById(topicId)
+                        .orElseThrow(() -> new ApiException(400, "话题不存在"));
+                topicSet.add(found);
+            }
+        } else if (request.topic() != null && !request.topic().isBlank()) {
+            String topicName = request.topic().trim();
+            Topic found = topicRepository.findByName(topicName).orElseGet(() -> {
+                Topic created = new Topic();
+                created.setName(topicName);
+                return topicRepository.save(created);
+            });
+            topicSet.add(found);
+        }
+        post.setTopics(topicSet);
+        post.setTopic(topicSet.isEmpty() ? null : topicSet.iterator().next().getName());
         // 学生发布需审核，教师 / 管理员直接通过
         boolean canPublishDirectly = "teacher".equals(loginUser.role()) || "admin".equals(loginUser.role());
         post.setStatus(canPublishDirectly ? "approved" : "pending");
@@ -312,8 +336,9 @@ public class PostService {
         List<Map<String, Object>> result = new ArrayList<>();
         for (Object[] row : postRepository.countApprovedByTopic()) {
             Map<String, Object> topic = new LinkedHashMap<>();
-            topic.put("name", row[0]);
-            topic.put("postCount", ((Number) row[1]).longValue());
+            topic.put("id", ((Number) row[0]).longValue());
+            topic.put("name", row[1]);
+            topic.put("postCount", ((Number) row[2]).longValue());
             result.add(topic);
         }
         return result;

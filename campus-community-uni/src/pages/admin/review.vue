@@ -27,7 +27,9 @@
           </view>
           <text class="content-text">{{ item.content || '（仅图片）' }}</text>
           <image-grid v-if="item.images && item.images.length" :images="item.images"></image-grid>
-          <view v-if="item.topic" class="topic-line">#{{ item.topic }}</view>
+        <view v-if="(item.topics && item.topics.length) || item.topic" class="topic-line">
+          <text v-for="topic in (item.topics && item.topics.length ? item.topics : [{ name: item.topic }])" :key="topic.id || topic.name">#{{ topic.name }} </text>
+        </view>
           <view class="action-row">
             <text class="action-time">{{ formatDateTime(item.createTime, true) }}</text>
             <view class="btn-group">

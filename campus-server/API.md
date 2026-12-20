@@ -29,21 +29,21 @@
 
 | 方法 | 路径 | 说明 | 参数 |
 | --- | --- | --- | --- |
-| GET | `/api/posts` | 动态列表 | `page,pageSize,topic,keyword,type,sort(latest/hot),userId,status` |
+| GET | `/api/posts` | 动态列表（`topic` 按 `post_topics` 匹配任一关联话题） | `page,pageSize,topic,keyword,type,sort(latest/hot),userId,status` |
 | GET | `/api/posts/{id}` | 动态详情（浏览 +1） | - |
-| POST | `/api/posts` | 发布动态（学生默认待审核） | `{content, images:[], topic, type}` |
+| POST | `/api/posts` | 发布动态（学生默认待审核） | `{content, images:[], topicIds:[1,2], type}`；`topicIds` 可多选；旧客户端可继续传 `topic` 单话题名称（自动查找/创建话题） |
 | POST | `/api/posts/{id}/like` | 点赞/取消 | - → `{liked, likeCount}` |
 | POST | `/api/posts/{id}/favorite` | 收藏/取消 | - → `{favorited, favoriteCount}` |
 | GET | `/api/posts/{id}/comments` | 评论列表 | - |
 | POST | `/api/posts/{id}/comments` | 发表评论/回复 | `{content, parentId}` |
 | POST | `/api/comments/{id}/like` | 评论点赞/取消 | - → `{liked, likeCount}` |
-| GET | `/api/topics` | 话题列表（聚合） | - → `[{name, postCount}]` |
+| GET | `/api/topics` | 话题列表（按 `post_topics` 聚合 approved 动态数） | - → `[{id, name, postCount}]` |
 
 `post` 字段：
 ```json
 {
   "id": 1, "content": "今天在图书馆……", "images": ["/uploads/post-02.jpg"],
-  "topic": "学习打卡", "type": "normal", "status": "approved",
+  "topic": "学习打卡", "topics": [{"id": 2, "name": "学习打卡"}], "type": "normal", "status": "approved",
   "likeCount": 18, "commentCount": 3, "favoriteCount": 2, "viewCount": 320,
   "createTime": "2026-12-04 09:12:00", "liked": false, "favorited": false,
   "isMine": false,
@@ -51,6 +51,7 @@
 }
 ```
 `type` 取 `normal/help/lost`；`status` 取 `pending/approved/rejected/hidden`。
+`topics` 是多对多话题数组（`post_topics`）；旧字段 `topic` 保留为兼容镜像（首话题）。`GET /api/posts?topic=xxx` 通过关联表匹配任一关联话题。
 列表默认只返回 `status=approved` 的动态（`/api/posts?status=pending` 只有管理员可用）。
 
 `comment` 字段：`{id, content, likeCount, liked, isMine, parentId, replyTo:{id,name}|null, createTime, user:{id,name,avatarColor}}`。
@@ -61,7 +62,8 @@
 | --- | --- | --- | --- |
 | GET | `/api/activities` | 活动列表 | `page,pageSize,category,status,keyword,mine` |
 | GET | `/api/activities/{id}` | 活动详情 | - |
-| POST | `/api/activities` | 发布活动（教师/管理员） | `{title, cover, content, category, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, signinCode, signinType}`；`signinType` 取 `code`（签到码）/`qr`（二维码），默认 `code` |
+| POST | `/api/activities` | 发布活动（教师/管理员） | `{title, cover, content, categoryIds:[1,2], location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, signinCode, signinType}`；`categoryIds` 可多选；旧客户端可继续传 `category` 单分类；`signinType` 取 `code`（签到码）/`qr`（二维码），默认 `code` |
+| GET | `/api/activity-categories` | 活动分类字典（发布/筛选） | - → `[{id, name}]` |
 | POST | `/api/activities/{id}/enroll` | 报名 | `{remark}` |
 | DELETE | `/api/activities/{id}` | 删除活动（创建教师/管理员；报名未截止且未结束） | - → `{success, id, notified}` |
 | DELETE | `/api/activities/{id}/enroll` | 取消报名（仅报名截止前） | - |
@@ -79,7 +81,7 @@
 ```json
 {
   "id": 1, "title": "迎新志愿者招募", "cover": "/uploads/cover-01.jpg",
-  "intro": "一句话简介", "content": "详情正文", "category": "志愿服务",
+  "intro": "一句话简介", "content": "详情正文", "category": "志愿服务", "categories": [{"id": 2, "name": "志愿服务"}],
   "location": "校本部南门", "publisher": "共青团闽江学院委员会", "organizer": "青年志愿者协会",
   "guideName": "陈思远", "level": "school",
   "startTime": "2026-12-06 08:00:00", "endTime": "2026-12-06 17:00:00",
@@ -91,6 +93,7 @@
 }
 ```
 `displayStatus` 取 `signup`（报名中）/ `ongoing`（进行中）/ `finished`（已结束）/ `closed`（报名截止）。
+`categories` 是多对多活动分类数组（`activity_category_rel`）；旧字段 `category` 保留为兼容镜像（首分类）。`GET /api/activities?category=xxx` 通过关联表匹配任一关联分类。
 列表项可省略 `content/images/enrollment`。
 
 报名记录 `enrollment`：`{id, activityId, status, remark, signinTime, createTime, makeupStatus, makeupReason, makeupImage, makeupTime, makeupReviewTime}`，状态 `enrolled/cancelled/checked_in`；`makeupStatus` 为 `null/pending/approved/rejected`。
@@ -191,6 +194,7 @@
 | 方法 | 路径 | 说明 | 响应 |
 | --- | --- | --- | --- |
 | GET | `/api/users/{id}` | 用户公开资料 | `{id, account, name, role, college, className, bio, avatarColor, points, postCount}` |
+| GET | `/api/activity-categories` | 活动分类字典（发布活动 / 活动列表筛选） | `[{id, name}]`（8 个种子分类，按 id 升序） |
 | GET | `/api/users/search` | 首页搜索栏的用户搜索（登录用户） | 参数 `keyword,page,pageSize`（pageSize≤50）；分页对象 `{list:[{id,name,avatarColor,account,role,college,className,bio}],total,page,pageSize}`；仅启用账号，关键词匹配**姓名 / 学号工号 / 学院 / 班级**，姓名完全匹配优先、其次前缀匹配；空关键词返回空列表 |
 | POST | `/api/activities/{id}/favorite` | 活动收藏/取消 | `{favorited, favoriteCount}` |
 
@@ -207,7 +211,8 @@
 
 ### 12.3 活动接口细化
 
-- 活动列表项必须字段：`id, title, cover, intro, category, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, signinType, displayStatus, signupCount, likeCount, status, creatorId`。
+- 活动列表项必须字段：`id, title, cover, intro, category, categories, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, signinType, displayStatus, signupCount, likeCount, status, creatorId`。
+- **多对多（v1.9.0）**：`topics`/`post_topics`（动态↔话题）与 `activity_categories`/`activity_category_rel`（活动↔活动分类）为字典表 + 关联表；`POST /api/posts` 用 `topicIds`、`POST /api/activities` 用 `categoryIds`；`GET /api/topics` 返回 `{id,name,postCount}`，`GET /api/activity-categories` 返回 `{id,name}`；旧 `posts.topic` / `activities.category` 字段保留兼容并写回第一条关联。关联表外键 `ON DELETE CASCADE`，删除动态/活动会级联清理关联行。旧库迁移脚本 `sql/migration_v1.9.0_m2m.sql`。
 - 活动详情在上表基础上额外包含：`content, images, publisher, organizer, guideName, level, signinCode, signinType, viewCount, liked, enrolled, favorited, evaluated, enrollment, creator:{id,name}, averageScore`。
   - 其中 `signinCode` 仅当请求者为**活动创建教师或管理员**时返回，其他角色（学生）返回 `null`（避免学生自行签到，现场由教师公布）。
 - 删除活动规则见第 3 节：仅创建教师或管理员、报名未截止且活动未结束可删；级联清理报名/评价/收藏/旧通知，并通知已报名学生。
@@ -258,9 +263,11 @@
 
 ---
 
+（数据库新增 `topics`、`post_topics`、`activity_categories`、`activity_category_rel` 四张表，共 16 张表。）
+
 ## 13. WebSocket 实时推送 `/ws`
 
-私信与系统通知在业务事务提交后，通过原生 WebSocket 推送给在线用户。推送是「尽力而为」的增强通道：离线或断开时消息/通知已写入数据库，前端仍通过现有 REST 接口在进入页面、下拉刷新或重连后拉取（新增补签、用户搜索等接口后共 58 个 REST 接口，原有接口与返回结构保持兼容）。
+私信与系统通知在业务事务提交后，通过原生 WebSocket 推送给在线用户。推送是「尽力而为」的增强通道：离线或断开时消息/通知已写入数据库，前端仍通过现有 REST 接口在进入页面、下拉刷新或重连后拉取（新增补签、用户搜索、活动分类字典等接口后共 59 个 REST 接口，原有接口与返回结构保持兼容）。
 
 **连接**
 

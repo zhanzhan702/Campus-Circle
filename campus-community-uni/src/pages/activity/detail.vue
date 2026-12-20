@@ -26,7 +26,7 @@
             <text class="meta-text">{{ detail.publisher }} · {{ detail.organizer }} · 指导老师 {{ detail.guideName }}</text>
           </view>
           <view class="tag-row">
-            <view class="tag tag-primary">{{ detail.category }}</view>
+            <view v-for="cat in detailCategories" :key="cat.id || cat.name" class="tag tag-primary">{{ cat.name }}</view>
             <view class="tag tag-success">+{{ detail.points }} 积分</view>
             <view v-if="detail.needSignin" class="tag tag-warning">需签到</view>
             <view v-if="makeupStatus === 'approved'" class="tag tag-makeup">已补签</view>
@@ -162,6 +162,12 @@ const isOwner = computed(() => {
 // 学生操作按钮的统一状态机（与「我的活动」列表保持一致）：
 // 报名截止前取消报名 → 截止后签到（未开始禁用）→ 签到后评价（未结束禁用）→ 已评价；活动结束后未签到 → 待补签 → 补签审核中 → 已补签/未参与
 const makeupStatus = computed(() => (detail.value && detail.value.enrollment && detail.value.enrollment.makeupStatus) || '')
+const detailCategories = computed(() => {
+  const d = detail.value
+  if (!d) return []
+  if (Array.isArray(d.categories) && d.categories.length) return d.categories
+  return d.category ? [{ id: 0, name: d.category }] : []
+})
 
 const studentAction = computed(() => {
   const d = detail.value

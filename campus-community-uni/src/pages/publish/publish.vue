@@ -45,14 +45,14 @@
         </view>
 
         <view class="topic-row">
-          <text class="row-label">选择话题</text>
+          <text class="row-label">选择话题（可多选）</text>
           <view class="topic-chips">
             <view
               v-for="topic in topics"
-              :key="topic.name"
+              :key="topic.id || topic.name"
               class="topic-chip"
-              :class="{ active: topicName === topic.name }"
-              @click="toggleTopic(topic.name)"
+              :class="{ active: topicIds.includes(topic.id) }"
+              @click="toggleTopic(topic.id)"
             >#{{ topic.name }}</view>
           </view>
         </view>
@@ -91,7 +91,7 @@ const postTypes = POST_TYPES
 const content = ref('')
 const images = ref([])
 const type = ref('normal')
-const topicName = ref('')
+const topicIds = ref([])
 const submitting = ref(false)
 const topics = ref([])
 
@@ -105,8 +105,10 @@ onShow(() => {
   check()
 })
 
-function toggleTopic(name) {
-  topicName.value = topicName.value === name ? '' : name
+function toggleTopic(id) {
+  const index = topicIds.value.indexOf(id)
+  if (index >= 0) topicIds.value.splice(index, 1)
+  else topicIds.value.push(id)
 }
 
 function chooseImage() {
@@ -144,13 +146,13 @@ async function submit() {
       content: content.value.trim(),
       images: images.value,
       type: type.value,
-      topic: topicName.value || null
+      topicIds: topicIds.value
     })
     ui.toast('发布成功，等待管理员审核')
     content.value = ''
     images.value = []
     type.value = 'normal'
-    topicName.value = ''
+    topicIds.value = []
     uni.$emit('campus:post-created')
     setTimeout(() => {
       uni.switchTab({ url: '/pages/index/index' })

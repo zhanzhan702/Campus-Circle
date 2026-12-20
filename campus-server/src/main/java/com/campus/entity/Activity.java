@@ -6,12 +6,17 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * 校园活动。
@@ -45,6 +50,15 @@ public class Activity {
 
     @Column(length = 64)
     private String category;
+
+    /**
+     * 多对多活动分类关联（activity_category_rel）。旧 category 字段保留为兼容字段 / 首分类镜像。
+     */
+    @ManyToMany
+    @JoinTable(name = "activity_category_rel",
+            joinColumns = @JoinColumn(name = "activity_id"),
+            inverseJoinColumns = @JoinColumn(name = "category_id"))
+    private Set<ActivityCategory> categories = new LinkedHashSet<>();
 
     @Column(length = 200)
     private String location;

@@ -1,6 +1,7 @@
 package com.campus.service.seed;
 
 import com.campus.entity.Activity;
+import com.campus.entity.ActivityCategory;
 import com.campus.entity.Announcement;
 import com.campus.entity.Conversation;
 import com.campus.entity.Enrollment;
@@ -11,8 +12,10 @@ import com.campus.entity.Notification;
 import com.campus.entity.Post;
 import com.campus.entity.PostComment;
 import com.campus.entity.PostLike;
+import com.campus.entity.Topic;
 import com.campus.entity.User;
 import com.campus.repository.ActivityRepository;
+import com.campus.repository.ActivityCategoryRepository;
 import com.campus.repository.AnnouncementRepository;
 import com.campus.repository.ConversationRepository;
 import com.campus.repository.EnrollmentRepository;
@@ -23,6 +26,7 @@ import com.campus.repository.NotificationRepository;
 import com.campus.repository.PostCommentRepository;
 import com.campus.repository.PostLikeRepository;
 import com.campus.repository.PostRepository;
+import com.campus.repository.TopicRepository;
 import com.campus.repository.UserRepository;
 import com.campus.service.seed.SeedData.ActivitySeed;
 import com.campus.service.seed.SeedData.ChatMessageSeed;
@@ -81,12 +85,14 @@ public class DataInitializer implements CommandLineRunner {
     private final PostLikeRepository postLikeRepository;
     private final FavoriteRepository favoriteRepository;
     private final ActivityRepository activityRepository;
+    private final ActivityCategoryRepository activityCategoryRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final EvaluationRepository evaluationRepository;
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
     private final NotificationRepository notificationRepository;
     private final AnnouncementRepository announcementRepository;
+    private final TopicRepository topicRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DataInitializer(UserRepository userRepository,
@@ -95,12 +101,14 @@ public class DataInitializer implements CommandLineRunner {
                            PostLikeRepository postLikeRepository,
                            FavoriteRepository favoriteRepository,
                            ActivityRepository activityRepository,
+                           ActivityCategoryRepository activityCategoryRepository,
                            EnrollmentRepository enrollmentRepository,
                            EvaluationRepository evaluationRepository,
                            ConversationRepository conversationRepository,
                            MessageRepository messageRepository,
                            NotificationRepository notificationRepository,
                            AnnouncementRepository announcementRepository,
+                           TopicRepository topicRepository,
                            PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.postRepository = postRepository;
@@ -108,12 +116,14 @@ public class DataInitializer implements CommandLineRunner {
         this.postLikeRepository = postLikeRepository;
         this.favoriteRepository = favoriteRepository;
         this.activityRepository = activityRepository;
+        this.activityCategoryRepository = activityCategoryRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.evaluationRepository = evaluationRepository;
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.notificationRepository = notificationRepository;
         this.announcementRepository = announcementRepository;
+        this.topicRepository = topicRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -172,6 +182,38 @@ public class DataInitializer implements CommandLineRunner {
         List<User> postAuthors = studentUsers.subList(0, Math.min(20, studentUsers.size()));
         log.info("用户写入完成：{} 个（学生 {}）", allUsers.size(), studentUsers.size());
 
+        // ---------------- 话题 / 活动分类字典（多对多） ----------------
+        List<Topic> topicList = new ArrayList<>();
+        Map<String, Topic> topicByName = new LinkedHashMap<>();
+        for (String name : SeedData.TOPICS) {
+            Topic topic = new Topic();
+            topic.setName(name);
+            topicList.add(topic);
+            topicByName.put(name, topic);
+        }
+        topicRepository.saveAll(topicList);
+        Set<String> categoryNames = new LinkedHashSet<>(SeedData.ACTIVITY_CATEGORIES);
+        for (ActivitySeed seed : SeedData.ACTIVITIES) {
+            categoryNames.add(seed.category());
+        }
+        List<ActivityCategory> categoryList = new ArrayList<>();
+        Map<String, ActivityCategory> categoryByName = new LinkedHashMap<>();
+        for (String name : categoryNames) {
+            ActivityCategory category = new ActivityCategory();
+            category.setName(name);
+            categoryList.add(category);
+            categoryByName.put(name, category);
+        }
+        activityCategoryRepository.saveAll(categoryList);
+        // 给部分种子活动补充第二个分类，体现多对多（与 sql/init.sql 迁移数据一致）
+        Map<String, List<String>> extraActivityCategories = Map.of(
+                "校园歌手大赛", List.of("社团风采"),
+                "程序设计竞赛校赛", List.of("实践实习"),
+                "社团招新嘉年华", List.of("文体活动"),
+                "乡村支教志愿服务", List.of("实践实习"),
+                "职业规划与求职沙龙", List.of("学术讲座"),
+                "春季校园植树劳动实践", List.of("志愿服务"));
+
         // ---------------- 活动 ----------------
         List<Activity> activities = new ArrayList<>();
         for (int i = 0; i < SeedData.ACTIVITIES.size(); i++) {
@@ -182,6 +224,13 @@ public class DataInitializer implements CommandLineRunner {
             activity.setIntro(seed.intro());
             activity.setContent(seed.content());
             activity.setCategory(seed.category());
+            Set<ActivityCategory> activityCategories = new LinkedHashSet<>();
+            activityCategories.add(categoryByName.get(seed.category()));
+            for (String extraName : extraActivityCategories.getOrDefault(seed.title(), List.of())) {
+                ActivityCategory extra = categoryByName.get(extraName);
+                if (extra != null) activityCategories.add(extra);
+            }
+            activity.setCategories(activityCategories);
             activity.setLocation(seed.location());
             activity.setPublisher(seed.publisher());
             activity.setOrganizer(seed.organizer());
@@ -214,6 +263,12 @@ public class DataInitializer implements CommandLineRunner {
             post.setContent(seed.content());
             post.setImages(String.join(",", seed.images()));
             post.setTopic(seed.topic());
+            Topic postTopic = topicByName.get(seed.topic());
+            if (postTopic != null) {
+                Set<Topic> postTopics = new LinkedHashSet<>();
+                postTopics.add(postTopic);
+                post.setTopics(postTopics);
+            }
             post.setType(seed.type());
             post.setStatus("approved");
             post.setLikeCount(0);

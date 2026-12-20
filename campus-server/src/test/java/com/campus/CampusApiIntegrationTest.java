@@ -1,8 +1,12 @@
 package com.campus;
 
 import com.campus.entity.Activity;
+import com.campus.entity.ActivityCategory;
+import com.campus.entity.Topic;
 import com.campus.entity.User;
+import com.campus.repository.ActivityCategoryRepository;
 import com.campus.repository.ActivityRepository;
+import com.campus.repository.TopicRepository;
 import com.campus.repository.PostLikeRepository;
 import com.campus.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
@@ -51,6 +55,12 @@ class CampusApiIntegrationTest {
 
     @Autowired
     private ActivityRepository activityRepository;
+
+    @Autowired
+    private TopicRepository topicRepository;
+
+    @Autowired
+    private ActivityCategoryRepository activityCategoryRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -712,6 +722,105 @@ class CampusApiIntegrationTest {
         // 未登录不可访问
         mockMvc.perform(get("/api/users/search").param("keyword", "林晓雨"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void postTopicsAndActivityCategoriesAreManyToMany() throws Exception {
+        String teacherToken = login("teacher", "123456");
+        String stamp = String.valueOf(System.currentTimeMillis()).substring(6);
+        String topicAName = "多对多话题A-" + stamp;
+        String topicBName = "多对多话题B-" + stamp;
+        Topic topicA = new Topic();
+        topicA.setName(topicAName);
+        topicRepository.save(topicA);
+        Topic topicB = new Topic();
+        topicB.setName(topicBName);
+        topicRepository.save(topicB);
+
+        // 教师发布（直接 approved）时带两个 topicIds → 关联表写入两条，旧 topic 字段取首话题
+        String postContent = "多对多动态-" + stamp;
+        mockMvc.perform(post("/api/posts")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"" + postContent + "\",\"type\":\"normal\",\"topicIds\":[" + topicA.getId() + "," + topicB.getId() + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.topics.length()").value(2))
+                .andExpect(jsonPath("$.topics[0].name").value(topicAName))
+                .andExpect(jsonPath("$.topics[1].name").value(topicBName))
+                .andExpect(jsonPath("$.topic").value(topicAName));
+
+        // 按任一个关联话题筛选都能找到
+        mockMvc.perform(get("/api/posts").param("topic", topicBName).param("pageSize", "100")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(content -> assertThat(body(content)).contains(postContent));
+        mockMvc.perform(get("/api/posts").param("topic", topicAName).param("pageSize", "100")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(content -> assertThat(body(content)).contains(postContent));
+
+        // /api/topics 带话题 id，并统计每个关联话题下 approved 动态数（两条话题都应 >=1）
+        MvcResult topicsRes = mockMvc.perform(get("/api/topics")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk()).andReturn();
+        List<Map<String, Object>> topicRows = JsonPath.read(body(topicsRes), "$");
+        Map<String, Object> rowA = topicRows.stream().filter(t -> topicAName.equals(t.get("name"))).findFirst().orElse(null);
+        Map<String, Object> rowB = topicRows.stream().filter(t -> topicBName.equals(t.get("name"))).findFirst().orElse(null);
+        assertThat(rowA).isNotNull();
+        assertThat(rowB).isNotNull();
+        assertThat(((Number) rowA.get("id")).longValue()).isEqualTo(topicA.getId());
+        assertThat(((Number) rowB.get("postCount")).intValue()).isGreaterThanOrEqualTo(1);
+        assertThat(((Number) rowA.get("postCount")).intValue()).isGreaterThanOrEqualTo(1);
+
+        // 活动分类多对多：分类字典 + 双分类发布 + 任一分类筛选 + 分类字典接口
+        String catAName = "多对多分类A-" + stamp;
+        String catBName = "多对多分类B-" + stamp;
+        ActivityCategory catA = new ActivityCategory();
+        catA.setName(catAName);
+        activityCategoryRepository.save(catA);
+        ActivityCategory catB = new ActivityCategory();
+        catB.setName(catBName);
+        activityCategoryRepository.save(catB);
+        String title = "多对多活动-" + stamp;
+        LocalDateTime start = LocalDateTime.now().plusDays(3).withHour(9).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime end = start.plusHours(2);
+        LocalDateTime deadline = LocalDateTime.now().plusDays(2);
+        String createJson = String.format("{\"title\":\"%s\",\"cover\":\"/uploads/cover-01.jpg\","
+                        + "\"intro\":\"多分类测试\",\"content\":\"多分类测试\",\"location\":\"测试地点\","
+                        + "\"startTime\":\"%s\",\"endTime\":\"%s\",\"signupDeadline\":\"%s\","
+                        + "\"maxParticipants\":10,\"points\":5,\"needSignin\":false,\"categoryIds\":[%d,%d]}",
+                title, TIME.format(start), TIME.format(end), TIME.format(deadline), catA.getId(), catB.getId());
+        MvcResult actRes = mockMvc.perform(post("/api/activities")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories.length()").value(2))
+                .andExpect(jsonPath("$.categories[0].name").value(catAName))
+                .andExpect(jsonPath("$.categories[1].name").value(catBName))
+                .andExpect(jsonPath("$.category").value(catAName))
+                .andReturn();
+        long activityId = ((Number) JsonPath.read(body(actRes), "$.id")).longValue();
+        mockMvc.perform(get("/api/activities").param("category", catBName).param("pageSize", "100")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(content -> assertThat(body(content)).contains(title));
+        mockMvc.perform(get("/api/activities").param("category", catAName).param("pageSize", "100")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(content -> assertThat(body(content)).contains(title));
+        mockMvc.perform(get("/api/activity-categories")
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(content -> assertThat(body(content)).contains(catAName).contains(catBName));
+        mockMvc.perform(get("/api/activities/" + activityId)
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories.length()").value(2));
+        // 删除活动时关联表行级联清理（若外键阻塞/孤立，后续删除会失败）
+        mockMvc.perform(delete("/api/activities/" + activityId)
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk());
     }
 
     // ------------------------------------------------------------------ 删除活动（报名未截止）

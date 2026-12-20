@@ -18,7 +18,10 @@ public interface ActivityRepository extends JpaRepository<Activity, Long> {
 
     @Query("""
             select a from Activity a
-            where (:category = '' or a.category = :category)
+            where (:category = '' or exists (
+                select 1 from Activity a2 join a2.categories c
+                where a2.id = a.id and c.name = :category
+            ))
               and (:keyword = '' or a.title like concat('%', :keyword, '%')
                    or a.intro like concat('%', :keyword, '%'))
               and (:mineId = 0 or a.creatorId = :mineId)

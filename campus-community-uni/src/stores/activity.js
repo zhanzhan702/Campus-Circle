@@ -20,7 +20,8 @@ export const useActivityStore = defineStore('activity', {
     detailId: 0,
     myEnrollments: [],
     myEvaluations: [],
-    myActivities: []
+    myActivities: [],
+    categories: []
   }),
 
   getters: {
@@ -73,6 +74,13 @@ export const useActivityStore = defineStore('activity', {
       this.detail = detail
       this.detailId = id
       return detail
+    },
+
+    async fetchCategories() {
+      if (this.categories.length) return this.categories
+      const list = await get('/api/activity-categories')
+      this.categories = list || []
+      return this.categories
     },
 
     async enroll(id, remark) {

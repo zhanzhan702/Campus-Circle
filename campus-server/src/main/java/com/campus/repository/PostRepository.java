@@ -25,17 +25,20 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 
     /** [{topic, count}] 话题聚合 */
     @Query("""
-            select p.topic, count(p) from Post p
-            where p.status = 'approved' and p.topic is not null and p.topic <> ''
-            group by p.topic
-            order by count(p) desc, p.topic asc
+            select t.id, t.name, count(p) from Post p join p.topics t
+            where p.status = 'approved'
+            group by t.id, t.name
+            order by count(p) desc, t.name asc
             """)
     List<Object[]> countApprovedByTopic();
 
     @Query("""
             select p from Post p
             where p.status = :status
-              and (:topic = '' or p.topic = :topic)
+              and (:topic = '' or exists (
+                  select 1 from Post p2 join p2.topics t
+                  where p2.id = p.id and t.name = :topic
+              ))
               and (:keyword = '' or p.content like concat('%', :keyword, '%'))
               and (:type = '' or p.type = :type)
               and (:userId = 0 or p.userId = :userId)

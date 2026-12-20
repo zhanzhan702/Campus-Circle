@@ -30,11 +30,11 @@
           >全部</view>
           <view
             v-for="item in categories"
-            :key="item"
+            :key="item.id"
             class="category-chip"
-            :class="{ active: activity.category === item }"
-            @click="selectCategory(item)"
-          >{{ item }}</view>
+            :class="{ active: activity.category === item.name }"
+            @click="selectCategory(item.name)"
+          >{{ item.name }}</view>
         </view>
       </scroll-view>
 
@@ -82,7 +82,6 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom, onShow } from '@dcloudio/uni-app'
-import { ACTIVITY_CATEGORIES } from '@/common/config'
 import { useActivityStore } from '@/stores/activity'
 import { useAuthStore } from '@/stores/auth'
 import { useAuthGuard } from '@/utils/authGuard'
@@ -91,7 +90,7 @@ const auth = useAuthStore()
 const activity = useActivityStore()
 const { check } = useAuthGuard()
 
-const categories = ACTIVITY_CATEGORIES
+const categories = computed(() => activity.categories || [])
 const keyword = ref('')
 const statusOptions = [
   { key: '', label: '全部' },
@@ -109,6 +108,7 @@ const loadStatus = computed(() => {
 })
 
 onLoad(() => {
+  activity.fetchCategories().catch(() => {})
   activity.fetch({ reset: true })
 })
 

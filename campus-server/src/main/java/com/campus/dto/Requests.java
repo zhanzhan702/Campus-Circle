@@ -35,7 +35,8 @@ public final class Requests {
     public record PostCreate(@NotBlank(message = "请输入动态内容") String content,
                              List<String> images,
                              String topic,
-                             String type) {
+                             String type,
+                             List<Long> topicIds) {
     }
 
     public record CommentCreate(@NotBlank(message = "请输入评论内容") String content,
@@ -59,7 +60,8 @@ public final class Requests {
                                  Integer points,
                                  Boolean needSignin,
                                  String signinCode,
-                                 String signinType) {
+                                 String signinType,
+                                 List<Long> categoryIds) {
     }
 
     public record Enroll(String remark) {

@@ -13,9 +13,15 @@
           {{ post.user.className }} · {{ relativeTime(post.createTime) }}
         </text>
       </view>
-      <view v-if="post.topic" class="topic-chip" :style="{ color: topicColor(post.topic), backgroundColor: topicColor(post.topic) + '14' }">
-        #{{ post.topic }}
-      </view>
+    </view>
+
+    <view v-if="postTopics.length" class="post-topics">
+      <view
+        v-for="topic in postTopics"
+        :key="topic.id || topic.name"
+        class="topic-chip"
+        :style="{ color: topicColor(topic.name), backgroundColor: topicColor(topic.name) + '14' }"
+      >#{{ topic.name }}</view>
     </view>
 
     <text class="post-content" :class="{ 'line-clamp': clamp }">{{ post.content }}</text>
@@ -59,6 +65,11 @@ const props = defineProps({
 defineEmits(['click', 'user', 'like', 'comment', 'favorite', 'preview'])
 
 const typeMeta = computed(() => postTypeMeta(props.post.type))
+const postTopics = computed(() => {
+  const list = props.post.topics
+  if (Array.isArray(list) && list.length) return list
+  return props.post.topic ? [{ id: 0, name: props.post.topic }] : []
+})
 </script>
 
 <style scoped>
@@ -76,8 +87,9 @@ const typeMeta = computed(() => postTypeMeta(props.post.type))
 .user-name { font-size: 28rpx; font-weight: 600; color: #1f2430; }
 .type-tag { margin-left: 12rpx; height: 34rpx; padding: 0 12rpx; border-radius: 17rpx; font-size: 20rpx; line-height: 34rpx; white-space: nowrap; flex-shrink: 0; }
 .post-time { display: block; margin-top: 4rpx; font-size: 22rpx; color: #9aa3b2; }
+.post-topics { display: flex; flex-direction: row; flex-wrap: wrap; margin-top: 12rpx; }
 .topic-chip {
-  height: 42rpx; padding: 0 16rpx; border-radius: 21rpx;
+  height: 42rpx; padding: 0 16rpx; margin: 0 8rpx 6rpx 0; border-radius: 21rpx;
   font-size: 22rpx; line-height: 42rpx; flex-shrink: 0; white-space: nowrap;
 }
 .post-content {

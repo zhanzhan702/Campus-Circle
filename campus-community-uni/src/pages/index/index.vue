@@ -72,7 +72,7 @@
             <text class="mini-title">{{ act.title }}</text>
             <text class="mini-meta">{{ formatActivityTime(act.startTime) }} · {{ act.location }}</text>
             <view class="mini-tags">
-              <view class="mini-tag">{{ act.category }}</view>
+              <view v-for="cat in actCategories(act)" :key="cat.id || cat.name" class="mini-tag">{{ cat.name }}</view>
               <text class="mini-count">{{ act.signupCount }} 人已报名</text>
             </view>
           </view>
@@ -237,6 +237,11 @@ function openPost(post, focusComment = false) {
 
 function openUser(user) {
   uni.navigateTo({ url: '/pages/user/home?id=' + user.id })
+}
+
+function actCategories(act) {
+  const list = Array.isArray(act.categories) && act.categories.length ? act.categories : (act.category ? [{ name: act.category }] : [])
+  return list.slice(0, 2)
 }
 
 function openTopic(name) {

@@ -6,12 +6,17 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * 动态（校园广场内容）。
@@ -43,6 +48,15 @@ public class Post {
 
     @Column(length = 64)
     private String topic;
+
+    /**
+     * 多对多话题关联（post_topics）。旧 topic 字段保留为兼容字段 / 首话题镜像。
+     */
+    @ManyToMany
+    @JoinTable(name = "post_topics",
+            joinColumns = @JoinColumn(name = "post_id"),
+            inverseJoinColumns = @JoinColumn(name = "topic_id"))
+    private Set<Topic> topics = new LinkedHashSet<>();
 
     /** normal / help / lost */
     @Column(length = 16)

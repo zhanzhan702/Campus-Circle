@@ -13,8 +13,10 @@
         <text class="dot">·</text>
         <text class="meta-text">{{ activity.location }}</text>
       </view>
+      <view v-if="categoryList.length" class="category-row">
+        <view v-for="cat in categoryList" :key="cat.id || cat.name" class="category-chip">{{ cat.name }}</view>
+      </view>
       <view class="foot-row">
-        <view class="category-chip">{{ activity.category }}</view>
         <view class="like-info">
           <so-icon :type="activity.liked ? 'heart-filled' : 'heart'" size="12" :color="activity.liked ? '#ef4444' : '#8a94a6'"></so-icon>
           <text class="like-text">{{ activity.likeCount || 0 }}</text>
@@ -43,6 +45,11 @@ defineEmits(['click'])
 const statusMeta = computed(() => {
   const key = props.activity.displayStatus || 'signup'
   return ACTIVITY_STATUS[key] || ACTIVITY_STATUS.signup
+})
+const categoryList = computed(() => {
+  const list = props.activity.categories
+  if (Array.isArray(list) && list.length) return list
+  return props.activity.category ? [{ id: 0, name: props.activity.category }] : []
 })
 </script>
 
@@ -77,12 +84,13 @@ const statusMeta = computed(() => {
 .meta-text { margin-left: 8rpx; font-size: 23rpx; color: #8a94a6; }
 .dot { margin: 0 8rpx; color: #c3cad6; }
 .foot-row { display: flex; flex-direction: row; align-items: center; margin-top: 18rpx; }
+.category-row { display: flex; flex-direction: row; flex-wrap: wrap; margin-top: 12rpx; }
 .category-chip {
-  height: 38rpx; padding: 0 14rpx; border-radius: 19rpx;
+  height: 38rpx; padding: 0 14rpx; margin: 0 10rpx 8rpx 0; border-radius: 19rpx;
   background-color: #eaf1ff; color: #3b6ef6; font-size: 21rpx; line-height: 38rpx;
   white-space: nowrap; flex-shrink: 0;
 }
-.like-info { display: flex; flex-direction: row; align-items: center; margin-left: 16rpx; flex-shrink: 0; }
+.like-info { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; }
 .like-text { margin-left: 6rpx; font-size: 22rpx; color: #8a94a6; }
 .signup-info { display: flex; flex-direction: row; align-items: center; margin-left: auto; flex-shrink: 0; }
 .signup-text { margin-left: 6rpx; font-size: 22rpx; color: #8a94a6; white-space: nowrap; }

@@ -1,6 +1,7 @@
 package com.campus.dto;
 
 import com.campus.entity.Activity;
+import com.campus.entity.ActivityCategory;
 import com.campus.entity.Announcement;
 import com.campus.entity.Conversation;
 import com.campus.entity.Enrollment;
@@ -9,12 +10,15 @@ import com.campus.entity.Message;
 import com.campus.entity.Notification;
 import com.campus.entity.Post;
 import com.campus.entity.PostComment;
+import com.campus.entity.Topic;
 import com.campus.entity.User;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -104,12 +108,45 @@ public final class Dtos {
 
     // ------------------------------------------------------------------ 动态
 
+    public static List<Map<String, Object>> topicList(Collection<Topic> topics) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        if (topics == null) {
+            return result;
+        }
+        List<Topic> sorted = new ArrayList<>(topics);
+        sorted.sort(Comparator.comparing(Topic::getId));
+        for (Topic topic : sorted) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", topic.getId());
+            item.put("name", topic.getName());
+            result.add(item);
+        }
+        return result;
+    }
+
+    public static List<Map<String, Object>> categoryList(Collection<ActivityCategory> categories) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        if (categories == null) {
+            return result;
+        }
+        List<ActivityCategory> sorted = new ArrayList<>(categories);
+        sorted.sort(Comparator.comparing(ActivityCategory::getId));
+        for (ActivityCategory category : sorted) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", category.getId());
+            item.put("name", category.getName());
+            result.add(item);
+        }
+        return result;
+    }
+
     public static Map<String, Object> post(Post post, User author, boolean liked, boolean favorited, Long currentUserId) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", post.getId());
         map.put("content", post.getContent());
         map.put("images", splitImages(post.getImages()));
         map.put("topic", post.getTopic() == null || post.getTopic().isBlank() ? null : post.getTopic());
+        map.put("topics", topicList(post.getTopics()));
         map.put("type", post.getType());
         map.put("status", post.getStatus());
         map.put("likeCount", zero(post.getLikeCount()));
@@ -173,6 +210,7 @@ public final class Dtos {
         map.put("cover", activity.getCover());
         map.put("intro", activity.getIntro());
         map.put("category", activity.getCategory());
+        map.put("categories", categoryList(activity.getCategories()));
         map.put("location", activity.getLocation());
         map.put("startTime", fmt(activity.getStartTime()));
         map.put("endTime", fmt(activity.getEndTime()));

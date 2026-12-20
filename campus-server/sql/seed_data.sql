@@ -91,3 +91,25 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
+-- v1.9.0 多对多字典与关联（依赖 schema.sql 的新表）
+INSERT IGNORE INTO `topics` (`name`) VALUES
+ ('校园日常'),('学习打卡'),('社团招新'),('美食推荐'),('运动打卡'),('考研上岸'),('求职实习'),('校园活动'),('摄影日常'),('失物招领');
+INSERT IGNORE INTO `topics` (`name`) SELECT DISTINCT `topic` FROM `posts` WHERE `topic` IS NOT NULL AND `topic` <> '';
+INSERT IGNORE INTO `post_topics` (`post_id`,`topic_id`)
+  SELECT `p`.`id`, `t`.`id` FROM `posts` `p` JOIN `topics` `t` ON `t`.`name` = `p`.`topic`
+  WHERE `p`.`topic` IS NOT NULL AND `p`.`topic` <> '';
+INSERT IGNORE INTO `activity_categories` (`name`) VALUES
+ ('思想引领'),('志愿服务'),('文体活动'),('学术讲座'),('实践实习'),('社团风采'),('心理健康'),('劳动教育');
+INSERT IGNORE INTO `activity_categories` (`name`) SELECT DISTINCT `category` FROM `activities` WHERE `category` IS NOT NULL AND `category` <> '';
+INSERT IGNORE INTO `activity_category_rel` (`activity_id`,`category_id`)
+  SELECT `a`.`id`, `c`.`id` FROM `activities` `a` JOIN `activity_categories` `c` ON `c`.`name` = `a`.`category`
+  WHERE `a`.`category` IS NOT NULL AND `a`.`category` <> '';
+-- 给部分种子活动补充第二个分类，体现多对多（与 DataInitializer 一致）
+INSERT IGNORE INTO `activity_category_rel` (`activity_id`,`category_id`)
+ SELECT `a`.`id`, `c`.`id` FROM `activities` `a` JOIN `activity_categories` `c`
+ WHERE (`a`.`title`='校园歌手大赛' AND `c`.`name`='社团风采')
+    OR (`a`.`title`='程序设计竞赛校赛' AND `c`.`name`='实践实习')
+    OR (`a`.`title`='社团招新嘉年华' AND `c`.`name`='文体活动')
+    OR (`a`.`title`='乡村支教志愿服务' AND `c`.`name`='实践实习')
+    OR (`a`.`title`='职业规划与求职沙龙' AND `c`.`name`='学术讲座')
+    OR (`a`.`title`='春季校园植树劳动实践' AND `c`.`name`='志愿服务');

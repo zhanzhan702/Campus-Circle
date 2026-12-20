@@ -95,3 +95,11 @@ SELECT id, title, start_time, end_time, signin_code, need_signin, points
 SELECT id, activity_id, user_id, status FROM enrollments WHERE activity_id = @aidA;
 SELECT id, title, type, is_read FROM notifications WHERE ref_id = @aidA AND ref_type = 'activity';
 SELECT id, LEFT(content, 40) AS content, status FROM posts WHERE content LIKE '答辩演示%';
+
+-- v1.9.0 多对多关联（按分类名/话题名补齐演示数据的关联表记录）
+INSERT IGNORE INTO post_topics (post_id, topic_id)
+  SELECT p.id, t.id FROM posts p JOIN topics t ON t.name = p.topic
+  WHERE p.content LIKE '答辩演示%';
+INSERT IGNORE INTO activity_category_rel (activity_id, category_id)
+  SELECT a.id, c.id FROM activities a JOIN activity_categories c ON c.name = a.category
+  WHERE a.title LIKE '答辩演示·%';

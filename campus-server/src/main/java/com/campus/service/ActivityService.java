@@ -7,12 +7,14 @@ import com.campus.common.Times;
 import com.campus.dto.Dtos;
 import com.campus.dto.Requests;
 import com.campus.entity.Activity;
+import com.campus.entity.ActivityCategory;
 import com.campus.entity.Enrollment;
 import com.campus.entity.Evaluation;
 import com.campus.entity.Favorite;
 import com.campus.entity.PostLike;
 import com.campus.entity.User;
 import com.campus.repository.ActivityRepository;
+import com.campus.repository.ActivityCategoryRepository;
 import com.campus.repository.EnrollmentRepository;
 import com.campus.repository.EvaluationRepository;
 import com.campus.repository.FavoriteRepository;
@@ -29,8 +31,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -42,6 +46,7 @@ import java.util.stream.Collectors;
 public class ActivityService {
 
     private final ActivityRepository activityRepository;
+    private final ActivityCategoryRepository activityCategoryRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final EvaluationRepository evaluationRepository;
     private final FavoriteRepository favoriteRepository;
@@ -51,6 +56,7 @@ public class ActivityService {
     private final NotificationService notificationService;
 
     public ActivityService(ActivityRepository activityRepository,
+                           ActivityCategoryRepository activityCategoryRepository,
                            EnrollmentRepository enrollmentRepository,
                            EvaluationRepository evaluationRepository,
                            FavoriteRepository favoriteRepository,
@@ -59,6 +65,7 @@ public class ActivityService {
                            PostLikeRepository postLikeRepository,
                            NotificationService notificationService) {
         this.activityRepository = activityRepository;
+        this.activityCategoryRepository = activityCategoryRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.evaluationRepository = evaluationRepository;
         this.favoriteRepository = favoriteRepository;
@@ -194,12 +201,46 @@ public class ActivityService {
         }
         activity.setSigninCode(signinCode == null ? "" : signinCode.trim());
         activity.setSigninType("qr".equalsIgnoreCase(request.signinType() == null ? "" : request.signinType().trim()) ? "qr" : "code");
+        // 活动分类多对多：优先 categoryIds；旧客户端只传 category 字符串时按名称查找/创建并写回兼容字段
+        Set<ActivityCategory> categorySet = new LinkedHashSet<>();
+        if (request.categoryIds() != null && !request.categoryIds().isEmpty()) {
+            for (Long categoryId : new LinkedHashSet<>(request.categoryIds())) {
+                if (categoryId == null) continue;
+                ActivityCategory found = activityCategoryRepository.findById(categoryId)
+                        .orElseThrow(() -> new ApiException(400, "活动分类不存在"));
+                categorySet.add(found);
+            }
+        } else {
+            String categoryName = request.category() == null || request.category().isBlank()
+                    ? "校园活动" : request.category().trim();
+            ActivityCategory found = activityCategoryRepository.findByName(categoryName).orElseGet(() -> {
+                ActivityCategory created = new ActivityCategory();
+                created.setName(categoryName);
+                return activityCategoryRepository.save(created);
+            });
+            categorySet.add(found);
+        }
+        activity.setCategories(categorySet);
+        activity.setCategory(categorySet.iterator().next().getName());
         activity.setStatus("published");
         activity.setViewCount(0);
         activity.setCreatorId(loginUser.id());
         activity.setCreateTime(LocalDateTime.now());
         activityRepository.save(activity);
         return detail(activity.getId());
+    }
+
+    /** 活动分类字典（发布活动 / 活动列表筛选用） */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> categories() {
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (ActivityCategory category : activityCategoryRepository.findAllByOrderByIdAsc()) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", category.getId());
+            item.put("name", category.getName());
+            result.add(item);
+        }
+        return result;
     }
 
     // ------------------------------------------------------------------ 删除活动

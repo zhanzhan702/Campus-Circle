@@ -167,6 +167,7 @@ public class MyService {
             item.put("title", activity.getTitle());
             item.put("cover", activity.getCover());
             item.put("category", activity.getCategory());
+            item.put("categories", Dtos.categoryList(activity.getCategories()));
             item.put("creatorId", activity.getCreatorId());
             item.put("creatorName", creator == null ? "" : creator.getName());
             item.put("startTime", Dtos.fmt(activity.getStartTime()));

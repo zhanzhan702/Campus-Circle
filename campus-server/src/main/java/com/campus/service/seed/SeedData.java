@@ -41,6 +41,10 @@ public final class SeedData {
     /** 10 个动态话题名 */
     public static final List<String> TOPICS = List.of("校园日常", "学习打卡", "社团招新", "美食推荐", "运动打卡", "考研上岸", "求职实习", "校园活动", "摄影日常", "失物招领");
 
+    /** 活动分类字典（与前端 ACTIVITY_CATEGORIES 一致） */
+    public static final List<String> ACTIVITY_CATEGORIES = List.of(
+            "思想引领", "志愿服务", "文体活动", "学术讲座", "实践实习", "社团风采", "心理健康", "劳动教育");
+
     /** 头像配色池 */
     public static final List<String> AVATAR_COLORS = List.of("#2f6fed", "#7c3aed", "#db2777", "#f59e0b", "#16a34a", "#0ea5e9", "#f97316", "#6366f1", "#14b8a6", "#ef4444");
 
