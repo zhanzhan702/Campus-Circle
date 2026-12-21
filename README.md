@@ -2,7 +2,7 @@
 
 「校园圈」面向校园信息交互场景，围绕**内容互动、活动闭环、通知触达**三条业务闭环，
 实现了从「发动态 → 审核 → 互动 → 私信」到「发活动 → 报名 → 签到 → 评价」再到「事件 → 通知 → 红点 → 详情」的完整链路。
-前端 27 个页面 / 13 个自研组件 / 5 个 Pinia Store，后端 16 张表 / 12 个控制器 / 59 个接口，
+前端 28 个页面 / 13 个自研组件 / 5 个 Pinia Store，后端 17 张表 / 13 个控制器 / 62 个接口，
 H5 与微信小程序双端可构建，接口与页面均通过自动化验收。
 
 ---
@@ -90,8 +90,8 @@ npm run dev        # 等价于 npm run dev:h5；终端会打印手机局域网�
 | 状态管理 | Pinia                    | 2.1.7（auth / feed / activity / message / ui 五个 Store）  |
 | 样式     | SCSS + rpx               | 主题变量集中在 `App.vue` / `uni.scss`，移动端 390×844 适配 |
 | 后端框架 | Spring Boot              | 4.1.2（Java 17，端口 3100）                                |
-| 持久层   | Spring Data JPA          | 14 个实体 + 14 个仓库，`ddl-auto=update` 自动建表          |
-| 数据库   | MySQL                    | 8.0，库名 `campus_community`，16 张表                      |
+| 持久层   | Spring Data JPA          | 15 个实体 + 15 个仓库，`ddl-auto=update` 自动建表          |
+| 数据库   | MySQL                    | 8.0，库名 `campus_community`，17 张表                      |
 | 安全     | Spring Security 7 + JWT  | HS256、7 天有效、BCrypt 密码、角色拦截                     |
 | 文件     | 本地 `uploads/` 静态目录 | 封面/动态图/公告图，`POST /api/upload`                     |
 
@@ -106,7 +106,7 @@ npm run dev        # 等价于 npm run dev:h5；终端会打印手机局域网�
 ```
 移动端 uni-app（5181）                后端 Spring Boot（3100）              MySQL 8
 ┌─────────────────────┐   REST+JWT   ┌──────────────────────┐   JPA   ┌─────────────────┐
-│ 27 页面 / 13 组件    │ ───────────▶ │ 12 Controller        │ ──────▶ │ 16 张表          │
+│ 28 页面 / 13 组件    │ ───────────▶ │ 13 Controller        │ ──────▶ │ 17 张表          │
 │ 5 个 Pinia Store     │ ◀─────────── │ 12 Service + JPA     │ ◀────── │ campus_community │
 │ utils/request.js    │              │ Security + JWT       │         │ 种子数据 23 用户 │
 └─────────────────────┘              │ uploads/ 静态图片     │         │ 36 动态 16 活动  │
@@ -123,12 +123,12 @@ npm run dev        # 等价于 npm run dev:h5；终端会打印手机局域网�
 
 ## 五、功能与页面
 
-**5 个 tabBar**：首页 / 活动 / 发布 / 消息 / 我的；**27 个页面**按模块分布：
+**5 个 tabBar**：首页 / 活动 / 发布 / 消息 / 我的；**28 个页面**按模块分布：
 
 | 模块            | 页面                                                                             |
 | --------------- | -------------------------------------------------------------------------------- |
 | 登录与广场（6） | 登录、注册、首页信息流、活动列表、发布动态、我的                                 |
-| 社区互动（8）   | 动态详情、话题与搜索、个人主页、编辑资料、我的动态、我的收藏、系统通知、私信聊天 |
+| 社区互动（9）   | 动态详情、话题与搜索、个人主页、编辑资料、我的动态、我的收藏、系统通知、私信聊天、黑名单管理 |
 | 活动闭环（7）   | 活动详情、报名、签到、补签申请、评价、我的活动、我的评价                           |
 | 角色功能（6）   | 发布活动（教师）、内容审核、通知管理、用户管理、关于、消息中心                   |
 
@@ -146,17 +146,19 @@ npm run dev        # 等价于 npm run dev:h5；终端会打印手机局域网�
 
 **多对多关联（v1.9.0）**：动态 ↔ 话题、活动 ↔ 活动分类均改为多对多。新建 `topics` / `activity_categories` 字典表和 `post_topics` / `activity_category_rel` 关联表（外键 `ON DELETE CASCADE`）；发布动态可多选话题、活动可多选分类，列表卡片/详情展示全部关联项，`/api/posts?topic=`、`/api/activities?category=` 可按任一关联项筛选；旧 `posts.topic`、`activities.category` 字段保留兼容并迁移为第一条关联，种子库/init.sql/seed_data.sql 与演示 SQL 同步，旧库可执行 `campus-server/sql/migration_v1.9.0_m2m.sql`。
 
+**用户黑名单（v1.10.0）**：用户主页可「加入黑名单 / 移出黑名单」，「我的 → 黑名单」页面集中查看并移出；拉黑后对方无法向自己发起或发送私信（新建/既有会话均返回 403），自己在动态列表/搜索/详情/首页热门/我的收藏中也看不到对方发布的动态；`user_blocks` 表（唯一约束、外键级联）；接口 `GET/POST/DELETE /api/blocks`；公开用户资料新增 `blocked/blockedBy`；旧库迁移 `campus-server/sql/migration_v1.10.0_blacklist.sql`。
+
 **实时推送**：私信与系统通知通过原生 WebSocket 实时送达（`ws://<host>:3100/ws?token=<JWT>`；25 秒心跳、断线指数退避重连、事务提交后推送），现有 REST 接口全部保留作为首屏/翻页/已读与离线兜底。
 
 **响应式布局**：手机端保持原 750rpx 单栏布局；桌面端（≥960px）自动切换：版心居中（默认 1120px，首页 1200px、登录 780px、详情/消息 900px、表单 640/780px），首页信息流 + 侧栏两栏，活动列表两列卡片；底部 tabBar 收拢为居中导航坞，固定底栏 / 底部弹层与版心同宽对齐。桌面端图片框按原图比例显示：活动封面 750×420、首页 Banner 750×330（限宽 820px 居中）、动态图片 600×600 方图用 1:1 方框，不再被拉成扁长条。
 
 **后端接口分组**：`/api/auth`、`/api/users`、`/api/posts`、`/api/topics`、`/api/activities`、
-`/api/messages`、`/api/notifications`、`/api/announcements`、`/api/admin`、`/api/my`、`/api/home`、`/api/upload`、`/api/activity-categories`。
+`/api/messages`、`/api/notifications`、`/api/announcements`、`/api/admin`、`/api/my`、`/api/home`、`/api/upload`、`/api/activity-categories`、`/api/blocks`。
 
 **WebSocket**：`/ws`（私信、系统通知、未读数；握手 JWT 鉴权，协议见 API.md 第 13 节）。
 
-**16 张表**：`users`、`posts`、`comments`、`likes`、`favorites`、`activities`、`enrollments`、
-`evaluations`、`conversations`、`messages`、`notifications`、`announcements`，以及 v1.9.0 的 `topics`、`post_topics`、`activity_categories`、`activity_category_rel` 四张多对多字典/关联表。
+**17 张表**：`users`、`posts`、`comments`、`likes`、`favorites`、`activities`、`enrollments`、
+`evaluations`、`conversations`、`messages`、`notifications`、`announcements`，以及 v1.9.0 的 `topics`、`post_topics`、`activity_categories`、`activity_category_rel` 多对多字典/关联表，和 v1.10.0 的 `user_blocks` 用户黑名单表。
 
 ---
 
@@ -189,7 +191,7 @@ npm run dev        # 等价于 npm run dev:h5；终端会打印手机局域网�
 
 | 项目              | 方式                                  | 结果                                                                               |
 | ----------------- | ------------------------------------- | ---------------------------------------------------------------------------------- |
-| 后端单元/集成测试 | `mvn test`（JUnit 5 + MockMvc + H2 + WS 客户端）  | **21 / 21 通过**                                                                   |
+| 后端单元/集成测试 | `mvn test`（JUnit 5 + MockMvc + H2 + WS 客户端）  | **22 / 22 通过**                                                                   |
 | 后端接口验收      | `campus-server/scripts/verify.ps1`    | **60 / 60 断言通过**（登录/401、动态、活动报名签到评价、私信、通知、上传、管理端） |
 | 前端端到端        | Chrome 无头 + CDP，移动端视口 390×844 | **18 / 18 交互断言通过**，控制台 0 未处理异常                                      |
 | 活动删除专项      | CDP 端到端 + 接口/数据库断言          | **14 / 14 通过**（删除权限、级联清理、取消通知、学生端 404）                       |
@@ -200,11 +202,12 @@ npm run dev        # 等价于 npm run dev:h5；终端会打印手机局域网�
 | 二维码签到页扫一扫专项 | CDP 端到端（1440） | **11 / 11 通过**（二维码活动无输入框、uni.scanCode 唤起、错误活动二维码拦截、扫码自动签到、链接直开确认、签到码页回归） |
 | 首页搜索用户专项 | CDP 端到端（1440 + 390） | **11 / 11 通过**（搜索页提示、姓名/学号/学院命中、用户结果跳主页、无结果、清空恢复话题、手机不溢出） |
 | 多对多联动专项 | CDP 端到端（1440） | **15 / 15 通过**（活动发布多选分类/详情多分类/按非首分类筛选；动态发布多选话题/卡片多话题/话题页按第二话题命中；关联表写入） |
+| 黑名单专项 | CDP 端到端（1440） | **23 / 23 通过**（主页加入黑名单、动态列表/搜索/详情/首页隐藏、被拉黑方无法发起与发送私信、管理页移除黑名单后恢复） |
 | 补签流程专项 | CDP 端到端（真实文件上传 + 1440 + 390） | **30 / 30 通过**（橙色待补签、理由/图片必填、上传预览、审核通过/拒绝、已补签可评价、未参与不可重提、签到统计） |
 | 消息列表实时刷新专项 | CDP 端到端（1440） | **8 / 8 通过**（空会话页收到第一条私信自动出现会话、摘要/未读数实时更新、进入聊天已读） |
 | 活动推荐角色过滤专项 | API + CDP 端到端（教师/管理员/学生） | **9 / 9 通过**（教师/管理员消息页无活动推荐、学生仍有、广播 API 不创建也不推送） |
 | H5 构建           | `npm run build:h5`                    | 成功                                                                               |
-| 微信小程序构建    | `npm run build:mp-weixin`             | 成功（27 个页面均生成 wxml，可导入微信开发者工具）                                 |
+| 微信小程序构建    | `npm run build:mp-weixin`             | 成功（28 个页面均生成 wxml，可导入微信开发者工具）                                 |
 | App 端构建        | `npm run build:app`                   | 成功（dist/build/app，可导入 HBuilderX 运行 / 云打包）                              |
 | 报告一致性        | 渲染 PDF 后核对                       | 目录页码与正文 **0 处不一致**                                                      |
 
@@ -235,11 +238,11 @@ npm run build:app
 | 文档                                                             | 内容                                                 |
 | ---------------------------------------------------------------- | ---------------------------------------------------- |
 | [campus-community-uni/README.md](campus-community-uni/README.md) | 前端目录结构、页面清单、运行与构建、联调说明         |
-| [campus-server/README.md](campus-server/README.md)               | 后端技术栈、16 张表、接口分组、种子账号、验收脚本    |
+| [campus-server/README.md](campus-server/README.md)               | 后端技术栈、17 张表、接口分组、种子账号、验收脚本    |
 | [campus-server/API.md](campus-server/API.md)                     | 完整接口契约（请求/响应字段、错误码）                |
 | [campus-server/sql/README.md](campus-server/sql/README.md)       | 建表 SQL、种子数据 SQL、演示数据 SQL 与导入方法      |
 | [README\_启动说明.md](_deliver/README_启动说明.md)               | 环境要求、前后端启动、常见问题                       |
-| [\_deliver/数据库说明.md](_deliver/数据库说明.md)                | 16 张表字段、表关系、种子数据规模、重置方法          |
+| [\_deliver/数据库说明.md](_deliver/数据库说明.md)                | 17 张表字段、表关系、种子数据规模、重置方法          |
 | [\_deliver/演示视频说明.md](_deliver/演示视频说明.md)            | 视频章节与演示要点                                   |
 | `答辩材料/答辩手册.md`（本地，未入库）                           | 答辩讲稿、演示脚本、数据速查、风险预案               |
 | `答辩材料/答辩问答.md`（本地，未入库）                           | 45 个常见问题与参考回答（含 Git 版本管理、活动删除与点赞） |
@@ -269,8 +272,8 @@ npm run build:app
 | #   | 提交                                                              | 内容                                                                                         |
 | --- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | 1   | `chore: 初始化项目仓库…`                                          | `.gitignore`、`.gitattributes`、README、课程模板、一键启动脚本                               |
-| 2   | `feat(server): …`                                                 | Spring Boot 后端：16 张表、51 个接口（后增至 59 个）、JWT 鉴权、种子数据、验收脚本、图片资源 |
-| 3   | `feat(frontend): …`                                               | uni-app 前端：27 个页面、13 个组件、5 个 Pinia Store、报告用截图                             |
+| 2   | `feat(server): …`                                                 | Spring Boot 后端：17 张表、51 个接口（后增至 62 个）、JWT 鉴权、种子数据、验收脚本、图片资源 |
+| 3   | `feat(frontend): …`                                               | uni-app 前端：28 个页面、13 个组件、5 个 Pinia Store、报告用截图                             |
 | 4   | `docs: 添加期末项目报告（41 页）、演示视频（1:47）与提交说明文档` | 报告 docx/PDF、演示视频、启动/数据库/视频说明                                                |
 | 5   | `test(tooling): …`                                                | 浏览器端到端脚本、验收脚本、报告与视频生成工具、打包脚本                                     |
 | 6   | `chore: 答辩材料移出仓库并加入忽略规则，更新 README 说明`         | `.gitignore` 增加 `/答辩材料/`、README 标注本地资料                                          |
@@ -292,10 +295,11 @@ npm run build:app
 | 22  | `chore(build): 补齐 App 端编译依赖与小程序/App 部署说明…`          | 新增 `@dcloudio/uni-app-plus`、`dev:app` / `build:app` 脚本、微信小程序/App 部署步骤与域名注意事项 |
 | 23  | `feat(search): 首页搜索栏支持搜索用户（姓名/学号/学院/班级）…`       | `/api/users/search` 公开用户查询、搜索页相关用户结果与主页跳转、搜索按钮、用户搜索验证与文档           |
 | 24  | `feat(m2m): 动态↔话题、活动↔活动分类改多对多（字典表+关联表）…`       | topics/post_topics/activity_categories/activity_category_rel、多选发布/展示/筛选、旧字段兼容迁移、SQL/文档 |
+| 25  | `feat(block): 用户黑名单（拉黑/移除、屏蔽动态、限制私信）…`           | user_blocks 表、/api/blocks 增删查、帖子列表/详情/首页过滤、私信双向拦截、用户主页按钮与黑名单管理页、SQL/文档 |
 
 - **版本标签**：`v1.0.0`（答辩交付版本）、`v1.1.0`（删除活动功能版本）、`v1.2.0`（活动点赞版本）、`v1.2.1`（手机局域网访问版本）、`v1.3.0`（WebSocket 实时推送版本）、`v1.3.1`（npm run dev 局域网地址提示）、`v1.3.2`（清理冗余局域网脚本）、`v1.4.0`（全局响应式布局）、`v1.5.0`（我的活动与二维码签到）、`v1.5.1`（桌面端图片框比例优化）、`v1.6.0`（补签申请与审核）、`v1.6.1`（消息页会话列表实时刷新修复）、`v1.6.2`（活动推荐只推学生）、`v1.7.0`（二维码签到页扫一扫）、`v1.7.1`（App 构建支持与部署说明）、`v1.8.0`（首页搜索用户）、`v1.9.0`（动态↔话题、活动↔活动分类多对多）；`git tag -l` 可查看
 - **忽略规则**：`node_modules/`、`dist/`、`target/`（含 jar）、`_video/frames/`（录制中间帧）、`_shots*/`（调试截图）、`_archive_旧排序项目/`、**`答辩材料/`（个人答辩准备资料）**、提交包 zip、本地日志与临时脚本均不入库；
-  保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪约 325 个文件、约 20.6 MB。
+  保留全部源码、配置、SQL、脚本、报告、演示视频与报告用截图（`campus-community-uni/_shots/final/`），仓库跟踪约 332 个文件、约 20.7 MB。
 - 常用命令：
 
 ```bash

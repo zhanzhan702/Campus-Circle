@@ -17,6 +17,7 @@ import com.campus.repository.NotificationRepository;
 import com.campus.repository.PostLikeRepository;
 import com.campus.repository.PostRepository;
 import com.campus.repository.UserRepository;
+import com.campus.repository.UserBlockRepository;
 import com.campus.security.LoginUser;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +49,7 @@ public class MyService {
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
     private final ActivityRepository activityRepository;
+    private final UserBlockRepository userBlockRepository;
 
     public MyService(PostService postService,
                      PostRepository postRepository,
@@ -57,7 +60,8 @@ public class MyService {
                      NotificationRepository notificationRepository,
                      MessageRepository messageRepository,
                      UserRepository userRepository,
-                     ActivityRepository activityRepository) {
+                     ActivityRepository activityRepository,
+                     UserBlockRepository userBlockRepository) {
         this.postService = postService;
         this.postRepository = postRepository;
         this.postLikeRepository = postLikeRepository;
@@ -68,6 +72,7 @@ public class MyService {
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
         this.activityRepository = activityRepository;
+        this.userBlockRepository = userBlockRepository;
     }
 
     @Transactional(readOnly = true)
@@ -221,7 +226,10 @@ public class MyService {
                 .map(Favorite::getTargetId).toList();
         Map<Long, Map<String, Object>> postMap = new LinkedHashMap<>();
         if (!postIds.isEmpty()) {
-            List<Post> posts = postRepository.findAllById(postIds);
+            Set<Long> blockedUserIds = new HashSet<>(userBlockRepository.findBlockedUserIds(loginUser.id()));
+            List<Post> posts = postRepository.findAllById(postIds).stream()
+                    .filter(post -> !blockedUserIds.contains(post.getUserId()))
+                    .toList();
             for (Map<String, Object> post : postService.mapPosts(posts, loginUser.id())) {
                 postMap.put(((Number) post.get("id")).longValue(), post);
             }
@@ -237,6 +245,9 @@ public class MyService {
         }
         List<Map<String, Object>> result = new ArrayList<>(favorites.size());
         for (Favorite favorite : favorites) {
+            if ("post".equals(favorite.getTargetType()) && !postMap.containsKey(favorite.getTargetId())) {
+                continue;
+            }
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", favorite.getId());
             item.put("targetType", favorite.getTargetType());

@@ -42,11 +42,13 @@ public interface PostRepository extends JpaRepository<Post, Long> {
               and (:keyword = '' or p.content like concat('%', :keyword, '%'))
               and (:type = '' or p.type = :type)
               and (:userId = 0 or p.userId = :userId)
+              and p.userId not in :blockedUserIds
             """)
     Page<Post> search(@Param("status") String status,
                       @Param("topic") String topic,
                       @Param("keyword") String keyword,
                       @Param("type") String type,
                       @Param("userId") Long userId,
+                      @Param("blockedUserIds") List<Long> blockedUserIds,
                       Pageable pageable);
 }

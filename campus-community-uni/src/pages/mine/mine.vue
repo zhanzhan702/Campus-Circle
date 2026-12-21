@@ -56,6 +56,12 @@
           <text class="menu-text">我的评价</text>
           <so-icon type="right" size="14" color="#c3cad6"></so-icon>
         </view>
+        <view class="menu-item" @click="go('/pages/user/blocks')">
+          <view class="menu-icon" style="background-color: #f1f3f8"><so-icon type="locked" size="17" color="#64748b"></so-icon></view>
+          <text class="menu-text">黑名单</text>
+          <text class="menu-extra">查看与管理</text>
+          <so-icon type="right" size="14" color="#c3cad6"></so-icon>
+        </view>
       </view>
 
       <!-- 教师功能 -->

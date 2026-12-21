@@ -307,6 +307,11 @@ uni.$on('campus:post-created', () => {
   needRefresh = true
 })
 
+// 拉黑/移除黑名单后回到首页时自动刷新动态流与热门动态
+uni.$on('campus:block-changed', () => {
+  needRefresh = true
+})
+
 onShareAppMessage(() => ({
   title: '校园圈 - 校园信息与活动交互平台',
   path: '/pages/index/index'

@@ -14,9 +14,18 @@
         </view>
       </view>
       <view class="head-actions">
-        <view v-if="!isSelf" class="btn btn-primary btn-sm action-btn" @click="startChat">私信 TA</view>
+        <template v-if="!isSelf">
+          <view v-if="profile.blocked" class="btn btn-sm action-btn" @click="toggleBlock">{{ blocking ? '处理中…' : '移出黑名单' }}</view>
+          <template v-else>
+            <view v-if="profile.blockedBy" class="btn btn-plain btn-sm action-btn blocked-action" @click="blockedTip">无法私信</view>
+            <view v-else class="btn btn-primary btn-sm action-btn" @click="startChat">私信 TA</view>
+            <view class="btn btn-sm block-action-btn" @click="toggleBlock">{{ blocking ? '处理中…' : '加入黑名单' }}</view>
+          </template>
+        </template>
         <view v-else class="btn btn-primary btn-sm action-btn" @click="goEdit">编辑资料</view>
       </view>
+      <text v-if="!isSelf && profile.blocked" class="block-state-tip">已拉黑：对方无法私信你，你也不会看到 TA 的动态</text>
+      <text v-else-if="!isSelf && profile.blockedBy" class="block-state-tip">对方已将你加入黑名单，暂无法向其发起私信</text>
       <view class="points-line">
         <text class="points-value">{{ profile.points || 0 }}</text>
         <text class="points-label">活动积分 · {{ total }} 条动态</text>
@@ -54,7 +63,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { onLoad, onReachBottom } from '@dcloudio/uni-app'
-import { get, post } from '@/utils/request'
+import { get, post, del } from '@/utils/request'
 import { roleLabel } from '@/common/config'
 import { useAuthStore } from '@/stores/auth'
 import { useMessageStore } from '@/stores/message'
@@ -71,6 +80,7 @@ const page = ref(0)
 const total = ref(0)
 const hasMore = ref(true)
 const loading = ref(false)
+const blocking = ref(false)
 
 const isSelf = computed(() => userId.value === auth.userId)
 
@@ -150,6 +160,36 @@ async function startChat() {
   }
 }
 
+function blockedTip() {
+  ui.toast('对方已将你加入黑名单，暂无法私信')
+}
+
+async function toggleBlock() {
+  if (blocking.value || isSelf.value) return
+  const blocked = !!profile.value.blocked
+  const name = profile.value.name || '对方'
+  const ok = await ui.confirm(blocked
+    ? '确定将「' + name + '」移出黑名单吗？'
+    : '确定将「' + name + '」加入黑名单吗？加入后对方无法向你发起或发送私信，你也不会看到对方发布的动态。')
+  if (!ok) return
+  blocking.value = true
+  try {
+    if (blocked) await del('/api/blocks/' + userId.value)
+    else await post('/api/blocks/' + userId.value)
+    ui.toast(blocked ? '已移出黑名单' : '已加入黑名单')
+    await loadProfile()
+    page.value = 0
+    hasMore.value = true
+    list.value = []
+    await fetchPosts(true)
+    uni.$emit('campus:block-changed')
+  } catch (e) {
+    ui.toast(e.message)
+  } finally {
+    blocking.value = false
+  }
+}
+
 function goEdit() {
   uni.navigateTo({ url: '/pages/user/edit' })
 }
@@ -166,8 +206,11 @@ function goEdit() {
 .role-tag { margin-left: 14rpx; height: 38rpx; padding: 0 14rpx; border-radius: 19rpx; background-color: rgba(255, 255, 255, 0.24); color: #fff; font-size: 21rpx; line-height: 38rpx; }
 .meta { display: block; margin-top: 8rpx; font-size: 23rpx; color: rgba(255, 255, 255, 0.82); }
 .bio { display: block; margin-top: 6rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.7); }
-.head-actions { position: relative; margin-top: 22rpx; }
-.action-btn { width: 200rpx; background-color: #fff; color: #3b6ef6; box-shadow: none; }
+.head-actions { position: relative; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 22rpx; }
+.action-btn { width: 200rpx; background: #fff; color: #3b6ef6; box-shadow: none; }
+.block-action-btn { width: 200rpx; margin-left: 16rpx; background-color: rgba(255, 255, 255, 0.22); color: #fff; }
+.blocked-action { opacity: 0.55; }
+.block-state-tip { display: block; position: relative; margin-top: 14rpx; font-size: 22rpx; color: #ffe4c4; line-height: 1.5; }
 .points-line { position: relative; display: flex; flex-direction: row; align-items: baseline; margin-top: 20rpx; }
 .points-value { font-size: 44rpx; font-weight: 700; color: #ffe08a; }
 .points-label { margin-left: 12rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.8); }

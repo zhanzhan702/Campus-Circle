@@ -16,6 +16,7 @@ import com.campus.repository.PostCommentRepository;
 import com.campus.repository.PostLikeRepository;
 import com.campus.repository.PostRepository;
 import com.campus.repository.TopicRepository;
+import com.campus.repository.UserBlockRepository;
 import com.campus.repository.UserRepository;
 import com.campus.security.LoginUser;
 import org.springframework.data.domain.Page;
@@ -50,6 +51,7 @@ public class PostService {
     private final PostCommentRepository postCommentRepository;
     private final NotificationService notificationService;
     private final TopicRepository topicRepository;
+    private final UserBlockRepository userBlockRepository;
 
     public PostService(PostRepository postRepository,
                        UserRepository userRepository,
@@ -57,7 +59,8 @@ public class PostService {
                        FavoriteRepository favoriteRepository,
                        PostCommentRepository postCommentRepository,
                        NotificationService notificationService,
-                       TopicRepository topicRepository) {
+                       TopicRepository topicRepository,
+                       UserBlockRepository userBlockRepository) {
         this.postRepository = postRepository;
         this.userRepository = userRepository;
         this.postLikeRepository = postLikeRepository;
@@ -65,6 +68,7 @@ public class PostService {
         this.postCommentRepository = postCommentRepository;
         this.notificationService = notificationService;
         this.topicRepository = topicRepository;
+        this.userBlockRepository = userBlockRepository;
     }
 
     private static Long viewerId() {
@@ -91,8 +95,12 @@ public class PostService {
                 ? Sort.by(Sort.Order.desc("likeCount"), Sort.Order.desc("viewCount"), Sort.Order.desc("createTime"))
                 : Sort.by(Sort.Order.desc("createTime"), Sort.Order.desc("id"));
         Pageable pageable = PageRequest.of(safePage - 1, safeSize, sortOrder);
+        List<Long> blockedUserIds = userBlockRepository.findBlockedUserIds(viewerId());
+        if (blockedUserIds.isEmpty()) {
+            blockedUserIds = List.of(-1L);
+        }
         Page<Post> result = postRepository.search(effectiveStatus, safe(topic), safe(keyword), safe(type),
-                userId == null ? 0L : userId, pageable);
+                userId == null ? 0L : userId, blockedUserIds, pageable);
         return Dtos.page(mapPosts(result.getContent(), viewerId()), result.getTotalElements(), safePage, safeSize);
     }
 
@@ -116,6 +124,10 @@ public class PostService {
         boolean owner = loginUser != null && loginUser.id().equals(post.getUserId());
         boolean admin = loginUser != null && "admin".equals(loginUser.role());
         if (!approved && !owner && !admin) {
+            throw new ApiException(404, "动态不存在或未通过审核");
+        }
+        if (loginUser != null && !loginUser.id().equals(post.getUserId())
+                && userBlockRepository.existsByUserIdAndBlockedUserId(loginUser.id(), post.getUserId())) {
             throw new ApiException(404, "动态不存在或未通过审核");
         }
         post.setViewCount((post.getViewCount() == null ? 0 : post.getViewCount()) + 1);

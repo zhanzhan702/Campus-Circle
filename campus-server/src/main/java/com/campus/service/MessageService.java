@@ -11,6 +11,7 @@ import com.campus.entity.User;
 import com.campus.repository.ConversationRepository;
 import com.campus.repository.MessageRepository;
 import com.campus.repository.UserRepository;
+import com.campus.repository.UserBlockRepository;
 import com.campus.security.LoginUser;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -35,15 +36,18 @@ public class MessageService {
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
     private final RealtimePushService realtimePushService;
+    private final UserBlockRepository userBlockRepository;
 
     public MessageService(ConversationRepository conversationRepository,
                           MessageRepository messageRepository,
                           UserRepository userRepository,
-                          RealtimePushService realtimePushService) {
+                          RealtimePushService realtimePushService,
+                          UserBlockRepository userBlockRepository) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
         this.realtimePushService = realtimePushService;
+        this.userBlockRepository = userBlockRepository;
     }
 
     @Transactional(readOnly = true)
@@ -109,6 +113,12 @@ public class MessageService {
             throw new ApiException(400, "消息内容不能为空");
         }
         Long toUserId = otherUserId(conversation, loginUser.id());
+        if (userBlockRepository.existsByUserIdAndBlockedUserId(toUserId, loginUser.id())) {
+            throw new ApiException(403, "对方已将你加入黑名单，无法发送消息");
+        }
+        if (userBlockRepository.existsByUserIdAndBlockedUserId(loginUser.id(), toUserId)) {
+            throw new ApiException(403, "你已将对方加入黑名单，请先移出黑名单再发送消息");
+        }
         Message message = new Message();
         message.setConversationId(conversationId);
         message.setFromUserId(loginUser.id());
@@ -141,6 +151,12 @@ public class MessageService {
         }
         userRepository.findById(otherUserId)
                 .orElseThrow(() -> new ApiException(404, "用户不存在"));
+        if (userBlockRepository.existsByUserIdAndBlockedUserId(otherUserId, loginUser.id())) {
+            throw new ApiException(403, "对方已将你加入黑名单，无法发起私信");
+        }
+        if (userBlockRepository.existsByUserIdAndBlockedUserId(loginUser.id(), otherUserId)) {
+            throw new ApiException(403, "你已将对方加入黑名单，请先移出黑名单再私信");
+        }
         long a = Math.min(loginUser.id(), otherUserId);
         long b = Math.max(loginUser.id(), otherUserId);
         Conversation conversation = conversationRepository.findByUserAAndUserB(a, b).orElse(null);

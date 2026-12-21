@@ -104,7 +104,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { onLoad, onReachBottom } from '@dcloudio/uni-app'
+import { onLoad, onReachBottom, onUnload } from '@dcloudio/uni-app'
 import { get, post } from '@/utils/request'
 import { topicColor } from '@/common/config'
 import { imageUrl } from '@/common/format'
@@ -149,6 +149,19 @@ onLoad((options) => {
 
 onReachBottom(() => {
   loadMore()
+})
+
+function onBlockChanged() {
+  if (searching.value) {
+    fetchList(true)
+    fetchUsers()
+  } else if (currentTopic.value) {
+    fetchList(true)
+  }
+}
+uni.$on('campus:block-changed', onBlockChanged)
+onUnload(() => {
+  uni.$off('campus:block-changed', onBlockChanged)
 })
 
 async function fetchList(reset = false) {

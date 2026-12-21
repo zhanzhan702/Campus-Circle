@@ -193,8 +193,11 @@
 
 | 方法 | 路径 | 说明 | 响应 |
 | --- | --- | --- | --- |
-| GET | `/api/users/{id}` | 用户公开资料 | `{id, account, name, role, college, className, bio, avatarColor, points, postCount}` |
+| GET | `/api/users/{id}` | 用户公开资料（登录查看他人时含 `blocked`=我已拉黑TA、`blockedBy`=TA已拉黑我） | `{id, account, name, role, college, className, bio, avatarColor, points, postCount, blocked, blockedBy}` |
 | GET | `/api/activity-categories` | 活动分类字典（发布活动 / 活动列表筛选） | `[{id, name}]`（8 个种子分类，按 id 升序） |
+| GET | `/api/blocks` | 我的黑名单列表（登录用户） | `[{id, name, avatarColor, college, className, account, role, blockedAt}]`（按拉黑时间倒序） |
+| POST | `/api/blocks/{userId}` | 将用户加入黑名单（幂等；不能拉黑自己） | `{success, blocked:true, userId}`；成功后对方不能向自己发起/发送私信，自己看不到对方动态 |
+| DELETE | `/api/blocks/{userId}` | 将用户移出黑名单（幂等） | `{success, blocked:false, userId}`；移除后私信与动态恢复 |
 | GET | `/api/users/search` | 首页搜索栏的用户搜索（登录用户） | 参数 `keyword,page,pageSize`（pageSize≤50）；分页对象 `{list:[{id,name,avatarColor,account,role,college,className,bio}],total,page,pageSize}`；仅启用账号，关键词匹配**姓名 / 学号工号 / 学院 / 班级**，姓名完全匹配优先、其次前缀匹配；空关键词返回空列表 |
 | POST | `/api/activities/{id}/favorite` | 活动收藏/取消 | `{favorited, favoriteCount}` |
 
@@ -212,6 +215,7 @@
 ### 12.3 活动接口细化
 
 - 活动列表项必须字段：`id, title, cover, intro, category, categories, location, startTime, endTime, signupDeadline, maxParticipants, points, needSignin, signinType, displayStatus, signupCount, likeCount, status, creatorId`。
+- **黑名单（v1.10.0）**：`user_blocks`（user_id, blocked_user_id, create_time，`(user_id, blocked_user_id)` 唯一，外键 `ON DELETE CASCADE`）。当前用户拉黑的作者不会出现在 `GET /api/posts`（包括搜索/话题/用户主页动态列表）、首页热帖与我的收藏；`GET /api/posts/{id}` 返回 404；`POST /api/messages/conversations/with/{userId}` 与 `POST /api/messages/conversations/{id}/messages` 会双向检查黑名单并返回 403（「对方已将你加入黑名单，无法发起私信/无法发送消息」或「你已将对方加入黑名单，请先移出黑名单再私信/发送消息」）。
 - **多对多（v1.9.0）**：`topics`/`post_topics`（动态↔话题）与 `activity_categories`/`activity_category_rel`（活动↔活动分类）为字典表 + 关联表；`POST /api/posts` 用 `topicIds`、`POST /api/activities` 用 `categoryIds`；`GET /api/topics` 返回 `{id,name,postCount}`，`GET /api/activity-categories` 返回 `{id,name}`；旧 `posts.topic` / `activities.category` 字段保留兼容并写回第一条关联。关联表外键 `ON DELETE CASCADE`，删除动态/活动会级联清理关联行。旧库迁移脚本 `sql/migration_v1.9.0_m2m.sql`。
 - 活动详情在上表基础上额外包含：`content, images, publisher, organizer, guideName, level, signinCode, signinType, viewCount, liked, enrolled, favorited, evaluated, enrollment, creator:{id,name}, averageScore`。
   - 其中 `signinCode` 仅当请求者为**活动创建教师或管理员**时返回，其他角色（学生）返回 `null`（避免学生自行签到，现场由教师公布）。
@@ -230,6 +234,7 @@
 - 会话 `otherUser`：`{id, name, avatarColor}`；`GET /api/messages/conversations/{id}/messages` 返回分页对象
   `{list, total, page, pageSize}`，消息字段：`{id, conversationId, fromUserId, toUserId, content, type, extra, isRead, createTime, isMine}`。
 - 进入消息列表接口即把当前用户在该会话的未读消息置为已读，并清零会话 `unread`。
+- 黑名单限制：被对方拉黑者无法向对方发起私信（`/conversations/with/{userId}` → 403），在既有会话中发送消息同样被 403 拦截；拉黑方自己也不能向被拉黑者发起/发送（需先移出黑名单）。WebSocket 不推送被拦截的发送（不会写 message/conversation）。
 - 通知字段：`{id, type, title, content, refType, refId, isRead, createTime}`；`type` 取 `system/activity/social/admin`。
 
 ### 12.5 首页 `/api/home` 细化
@@ -263,11 +268,11 @@
 
 ---
 
-（数据库新增 `topics`、`post_topics`、`activity_categories`、`activity_category_rel` 四张表，共 16 张表。）
+（数据库新增 `topics`、`post_topics`、`activity_categories`、`activity_category_rel` 四张多对多表，以及 `user_blocks` 用户黑名单表，共 17 张表。）
 
 ## 13. WebSocket 实时推送 `/ws`
 
-私信与系统通知在业务事务提交后，通过原生 WebSocket 推送给在线用户。推送是「尽力而为」的增强通道：离线或断开时消息/通知已写入数据库，前端仍通过现有 REST 接口在进入页面、下拉刷新或重连后拉取（新增补签、用户搜索、活动分类字典等接口后共 59 个 REST 接口，原有接口与返回结构保持兼容）。
+私信与系统通知在业务事务提交后，通过原生 WebSocket 推送给在线用户。推送是「尽力而为」的增强通道：离线或断开时消息/通知已写入数据库，前端仍通过现有 REST 接口在进入页面、下拉刷新或重连后拉取（新增补签、用户搜索、活动分类字典、黑名单等接口后共 62 个 REST 接口，原有接口与返回结构保持兼容）。
 
 **连接**
 

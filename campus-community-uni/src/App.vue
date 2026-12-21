@@ -145,6 +145,7 @@ page {
   uni-page[data-page="pages/notice/list"] uni-page-body,
   uni-page[data-page="pages/topic/topic"] uni-page-body,
   uni-page[data-page="pages/user/home"] uni-page-body,
+  uni-page[data-page="pages/user/blocks"] uni-page-body,
   uni-page[data-page="pages/activity/detail"] uni-page-body,
   uni-page[data-page="pages/mine/favorites"] uni-page-body,
   uni-page[data-page="pages/mine/enrollments"] uni-page-body { max-width: 900px; }

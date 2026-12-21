@@ -49,11 +49,11 @@ campus-server/
 
 - 地址：`127.0.0.1:3306`，用户 `root`，密码 `fuzhanpeng602`（可用环境变量 **`DB_PASSWORD`** 覆盖）
 - 库名：`campus_community`（JDBC URL 带 `createDatabaseIfNotExist=true`，首次启动自动创建）
-- 16 张表：`users`、`posts`、`comments`、`likes`、`favorites`、`activities`、`enrollments`、
-  `evaluations`、`conversations`、`messages`、`notifications`、`announcements`、`topics`、`post_topics`、`activity_categories`、`activity_category_rel`
+- 17 张表：`users`、`posts`、`comments`、`likes`、`favorites`、`activities`、`enrollments`、
+  `evaluations`、`conversations`、`messages`、`notifications`、`announcements`、`topics`、`post_topics`、`activity_categories`、`activity_category_rel`、`user_blocks`
 - 表字段、表关系与种子数据规模见上级目录 [_deliver/数据库说明.md](../_deliver/数据库说明.md)
 - **SQL 脚本**：`sql/` 目录提供从全新种子库导出的 SQL（详见 [sql/README.md](sql/README.md)）：
-  - `init.sql`：16 张表建表 + 全部种子数据（含 v1.9.0 的多对多字典/关联表与迁移，一条命令恢复演示库）；
+  - `init.sql`：17 张表建表 + 全部种子数据（含 v1.9.0 的多对多字典/关联表与迁移，一条命令恢复演示库）；
   - `schema.sql`（仅建表 DDL）、`seed_data.sql`（仅种子数据 INSERT）、`demo_data.sql`（答辩演示数据，可重复导入）。
   - 平时启动后端仍由 JPA 自动建表 + `DataInitializer` 自动播种，**不需要手工导入**；SQL 仅用于不启动后端直接恢复/查看数据库。
 
@@ -72,7 +72,7 @@ campus-server/
 ```powershell
 cd "D:\Code\vite\期末项目考核\campus-server"
 
-# 1) 测试（21 个用例：JwtUtil 6 个 + MockMvc/H2 集成 13 个 + WebSocket 集成 2 个）
+# 1) 测试（22 个用例：JwtUtil 6 个 + MockMvc/H2 集成 14 个 + WebSocket 集成 2 个）
 & "D:\maven-3.9.15\apache-maven-3.9.15\bin\mvn.cmd" -q -DskipTests=false test
 
 # 2) 打包
@@ -97,7 +97,7 @@ java -Dfile.encoding=UTF-8 -jar target\campus-server.jar
 
 ## 六、接口
 
-完整接口契约见 [API.md](API.md)，共 12 个控制器、59 个路由，主要分组：
+完整接口契约见 [API.md](API.md)，共 13 个控制器、62 个路由，主要分组：
 
 `/api/auth`、`/api/users`、`/api/posts`、`/api/topics`、`/api/activities`、`/api/messages`、
 `/api/notifications`、`/api/announcements`、`/api/admin`、`/api/my`、`/api/home`、`/api/upload`。
@@ -126,7 +126,8 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1
 报名→签到（signinCode）→评价→积分、私信未读 +1、通知已读、图片上传与 `/uploads/**` 静态访问、
 管理员统计、CORS 等。最近一次结果：**PASS 60 / FAIL 0**（见 `scripts/verify-report.txt`）。
 
-另执行 `mvn test`：**21 / 21 通过**（JUnit 5 + MockMvc + H2 + JDK WebSocket 客户端；集成测试含活动删除、级联清理、活动点赞、WebSocket 握手鉴权与实时推送、签到时间窗/评价时间/取消截止/签到方式/我的活动、补签申请与审核全流程、活动推荐通知的角色过滤、公开用户搜索、动态/活动的多对多关联与筛选）。
+另执行 `mvn test`：**22 / 22 通过**（JUnit 5 + MockMvc + H2 + JDK WebSocket 客户端；集成测试含活动删除、级联清理、活动点赞、WebSocket 握手鉴权与实时推送、签到时间窗/评价时间/取消截止/签到方式/我的活动、补签申请与审核全流程、活动推荐通知的角色过滤、公开用户搜索、动态/活动的多对多关联与筛选、用户黑名单与私信/动态过滤）。
+- **v1.10.0 用户黑名单**：`user_blocks`（user_id, blocked_user_id, create_time）；`GET /api/blocks`、`POST/DELETE /api/blocks/{userId}`；被拉黑方 `openWith/send` 返回 403；当前用户拉黑的作者不会出现在 `/api/posts` 列表、详情（404）、首页热门与我的收藏；`GET /api/users/{id}` 返回 `blocked/blockedBy`。旧库迁移脚本：`sql/migration_v1.10.0_blacklist.sql`。
 - **v1.9.0 多对多**：动态通过 `post_topics` 关联多个 `topics`；活动通过 `activity_category_rel` 关联多个 `activity_categories`；`POST /api/posts` 支持 `topicIds[]`、`POST /api/activities` 支持 `categoryIds[]`（旧 `topic`/`category` 字符串仍兼容并写回第一条镜像）；`GET /api/topics` 返回 `{id,name,postCount}`；`GET /api/activity-categories` 返回活动分类字典；`GET /api/posts?topic=` 和 `GET /api/activities?category=` 按任一关联项筛选。旧库迁移脚本：`sql/migration_v1.9.0_m2m.sql`。
 - `GET /api/users/search?keyword=&page=&pageSize=`：首页搜索栏的公开用户搜索（仅启用账号；匹配姓名、学号/工号、学院、班级；姓名完全匹配优先；空关键词返回空列表）。
 - **活动推荐只发给学生**：DataInitializer 不再给教师/管理员生成活动推荐；`NotificationService.create/broadcast` 对标题以「活动推荐」开头的通知跳过 teacher/admin（不落库、不推送）；init.sql / seed_data.sql 已移除教师和管理员的这两条活动推荐通知。

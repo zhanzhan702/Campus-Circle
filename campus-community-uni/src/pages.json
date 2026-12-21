@@ -95,6 +95,10 @@
       "style": { "navigationBarTitleText": "编辑资料" }
     },
     {
+      "path": "pages/user/blocks",
+      "style": { "navigationBarTitleText": "黑名单" }
+    },
+    {
       "path": "pages/teacher/activity-edit",
       "style": { "navigationBarTitleText": "发布活动" }
     },

@@ -1,11 +1,13 @@
 package com.campus.service;
 
 import com.campus.common.ApiException;
+import com.campus.common.CurrentUser;
 import com.campus.dto.Dtos;
 import com.campus.dto.Requests;
 import com.campus.entity.User;
 import com.campus.repository.PostRepository;
 import com.campus.repository.UserRepository;
+import com.campus.repository.UserBlockRepository;
 import com.campus.security.JwtUtil;
 import com.campus.security.LoginUser;
 import org.springframework.data.domain.Page;
@@ -30,13 +32,16 @@ public class AuthService {
     private final PostRepository postRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final UserBlockRepository userBlockRepository;
 
     public AuthService(UserRepository userRepository, PostRepository postRepository,
-                       PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
+                       PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
+                       UserBlockRepository userBlockRepository) {
         this.userRepository = userRepository;
         this.postRepository = postRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
+        this.userBlockRepository = userBlockRepository;
     }
 
     @Transactional(readOnly = true)
@@ -114,7 +119,16 @@ public class AuthService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ApiException(404, "用户不存在"));
         long postCount = postRepository.countByUserIdAndStatus(id, "approved");
-        return Dtos.userProfile(user, postCount);
+        Map<String, Object> data = Dtos.userProfile(user, postCount);
+        LoginUser viewer = CurrentUser.get();
+        if (viewer != null && !viewer.id().equals(id)) {
+            data.put("blocked", userBlockRepository.existsByUserIdAndBlockedUserId(viewer.id(), id));
+            data.put("blockedBy", userBlockRepository.existsByUserIdAndBlockedUserId(id, viewer.id()));
+        } else {
+            data.put("blocked", false);
+            data.put("blockedBy", false);
+        }
+        return data;
     }
 
     /** 首页搜索栏的用户搜索：姓名 / 学号工号 / 学院 / 班级；空关键词返回空列表 */

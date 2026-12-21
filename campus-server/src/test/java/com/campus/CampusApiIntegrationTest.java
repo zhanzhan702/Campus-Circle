@@ -823,6 +823,101 @@ class CampusApiIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void userBlockPreventsMessagingAndHidesBlockedAuthorsPosts() throws Exception {
+        String studentToken = login("20240101", "123456");
+        String teacherToken = login("teacher", "123456");
+        Long studentId = userRepository.findByAccount("20240101").orElseThrow().getId();
+        Long teacherId = userRepository.findByAccount("teacher").orElseThrow().getId();
+        String content = "黑名单测试动态-" + System.currentTimeMillis();
+
+        // 教师发布一条 approved 动态：未拉黑前学生可见
+        MvcResult created = mockMvc.perform(post("/api/posts")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"" + content + "\",\"type\":\"normal\"}"))
+                .andExpect(status().isOk()).andReturn();
+        long postId = ((Number) JsonPath.read(body(created), "$.id")).longValue();
+        mockMvc.perform(get("/api/posts/" + postId).header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk());
+        // 先建立会话，用于验证拉黑后既有会话也不能发送
+        MvcResult convRes = mockMvc.perform(post("/api/messages/conversations/with/" + studentId)
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk()).andReturn();
+        long convId = ((Number) JsonPath.read(body(convRes), "$.id")).longValue();
+
+        // 学生把教师加入黑名单
+        mockMvc.perform(post("/api/blocks/" + teacherId)
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocked").value(true));
+        // 黑名单列表
+        MvcResult blocks = mockMvc.perform(get("/api/blocks")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk()).andReturn();
+        List<Map<String, Object>> blockList = JsonPath.read(body(blocks), "$");
+        assertThat(blockList).hasSize(1);
+        assertThat(blockList.get(0).get("id")).isEqualTo(teacherId.intValue());
+        // 公开资料带 blocked / blockedBy 标记
+        mockMvc.perform(get("/api/users/" + teacherId).header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocked").value(true))
+                .andExpect(jsonPath("$.blockedBy").value(false));
+        mockMvc.perform(get("/api/users/" + studentId).header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocked").value(false))
+                .andExpect(jsonPath("$.blockedBy").value(true));
+
+        // 不能拉黑自己
+        mockMvc.perform(post("/api/blocks/" + studentId).header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("不能将自己加入黑名单"));
+
+        // 拉黑后学生看不到教师动态（列表/搜索、详情、首页热帖都不出现）
+        mockMvc.perform(get("/api/posts").param("keyword", content).param("pageSize", "100")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(contentResult -> assertThat(body(contentResult)).doesNotContain(content).contains("\"total\":0"));
+        mockMvc.perform(get("/api/posts/" + postId).header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/home").header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(contentResult -> assertThat(body(contentResult)).doesNotContain(content));
+        // 教师本人仍然能看到自己的动态（黑名单是单向的）
+        mockMvc.perform(get("/api/posts/" + postId).header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isOk());
+
+        // 被拉黑的教师不能向学生发起私信（新建/打开会话），既有会话也不能发送
+        mockMvc.perform(post("/api/messages/conversations/with/" + studentId)
+                        .header("Authorization", "Bearer " + teacherToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("对方已将你加入黑名单，无法发起私信"));
+        mockMvc.perform(post("/api/messages/conversations/" + convId + "/messages")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"拉黑期间不应发送成功\",\"type\":\"text\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("对方已将你加入黑名单，无法发送消息"));
+
+        // 移除黑名单：教师动态重新对学生可见，私信恢复
+        mockMvc.perform(delete("/api/blocks/" + teacherId).header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocked").value(false));
+        mockMvc.perform(get("/api/blocks").header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/api/posts/" + postId).header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/messages/conversations/" + convId + "/messages")
+                        .header("Authorization", "Bearer " + teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"黑名单解除后可以发送\",\"type\":\"text\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/users/" + teacherId).header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocked").value(false));
+    }
+
     // ------------------------------------------------------------------ 删除活动（报名未截止）
 
     @Test

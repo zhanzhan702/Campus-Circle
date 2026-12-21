@@ -24,7 +24,7 @@ campus-community-uni/
 └── src/
     ├── main.js                   # createSSRApp + Pinia 挂载
     ├── App.vue                   # 全局主题变量、启动恢复登录态、未读数同步
-    ├── pages.json                # 27 个页面 + 5 个 tabBar + 窗口样式
+    ├── pages.json                # 28 个页面 + 5 个 tabBar + 窗口样式
     ├── manifest.json             # 应用信息、H5 hash 路由、小程序配置
     ├── uni.scss                  # 全局 SCSS 变量
     ├── common/
@@ -55,10 +55,10 @@ campus-community-uni/
     │   ├── skeleton-list/        # 骨架屏
     │   └── empty-state/          # 空状态
     ├── static/tabbar/            # tabBar 图标（5 组普通/选中）
-    └── pages/                    # 27 个页面（见下）
+    └── pages/                    # 28 个页面（见下）
 ```
 
-## 三、页面清单（27 个）
+## 三、页面清单（28 个）
 
 | 分组 | 页面 | 路径 |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ campus-community-uni/
 | | 我的 | `pages/mine/mine` |
 | 登录/注册（2） | 登录（演示账号填充） | `pages/login/login` |
 | | 注册 | `pages/register/register` |
-| 社区互动（8） | 动态详情 + 评论 | `pages/post/detail` |
+| 社区互动（9） | 动态详情 + 评论 | `pages/post/detail` |
 | | 话题与搜索（动态、话题、用户搜索） | `pages/topic/topic` |
 | | 个人主页 | `pages/user/home` |
 | | 编辑资料 | `pages/user/edit` |
@@ -77,6 +77,7 @@ campus-community-uni/
 | | 我的收藏（动态/活动） | `pages/mine/favorites` |
 | | 系统通知 | `pages/notice/list` |
 | | 私信聊天（支持活动卡片） | `pages/message/chat` |
+| | 黑名单管理（加入/移出黑名单） | `pages/user/blocks` |
 | 活动闭环（7） | 活动详情 | `pages/activity/detail` |
 | | 报名表单 | `pages/activity/signup` |
 | | 签到（签到码输入；二维码活动改用「扫一扫签到」调用 `uni.scanCode`，无签到码输入框） | `pages/activity/signin` |
@@ -209,7 +210,7 @@ tabBar 未读红点与已读联动、通知类型与角色菜单的动态渲染�
 | 项目 | 结果 |
 | --- | --- |
 | `npm run build:h5` | 成功 |
-| `npm run build:mp-weixin` | 成功（27 个页面均生成 wxml，可导入微信开发者工具） |
+| `npm run build:mp-weixin` | 成功（28 个页面均生成 wxml，可导入微信开发者工具） |
 | `npm run build:app` | 成功（dist/build/app，可导入 HBuilderX 运行 / 云打包） |
 | Chrome 无头端到端（390×844） | 18/18 交互断言通过，控制台 0 未处理异常 |
 | 活动删除专项（390×844） | 14/14 通过（管理页删除、详情页删除、不可删除提示、学生端 404、级联清理与通知） |
@@ -220,6 +221,7 @@ tabBar 未读红点与已读联动、通知类型与角色菜单的动态渲染�
 | 二维码签到页扫一扫专项 | 11/11 通过（二维码活动页无签到码输入框；`uni.scanCode` 唤起、其他活动二维码拦截、扫码自动签到；链接直开无输入确认；签到码页保留输入回归） |
 | 首页搜索用户专项（1440 + 390） | 11/11 通过（搜索页提示、姓名/学号/学院搜索、相关用户结果、主页跳转、无结果/清空恢复、手机不溢出） |
 | 多对多联动专项 | 15/15 通过（活动表单多选分类、详情多分类、按非首个分类筛选；动态表单多选话题、卡片多话题、话题页按第二话题筛选；关联表写入） |
+| 黑名单专项（1440） | 23/23 通过（主页加入黑名单、动态列表/搜索/详情/首页隐藏、被拉黑方无法发起/发送私信、管理页移出后恢复） |
 | 补签流程专项（1440 + 390，真实文件上传） | 30/30 通过（橙色待补签、理由/图片必填、审核通过/拒绝、已补签可评价、未参与不可重提、签到统计） |
 | 消息列表实时刷新专项 | 8/8 通过（空消息页收到第一条私信自动出现对应用户会话、摘要与未读数更新、历史消息可见、已读后未读角标消失） |
 | 活动推荐角色过滤专项 | 9/9 通过（教师/管理员消息页系统通知无「活动推荐」，学生仍有；管理员广播「活动推荐」给 teacher/admin 返回 count=0） |

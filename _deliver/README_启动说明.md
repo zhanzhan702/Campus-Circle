@@ -95,5 +95,5 @@ npm run build:mp-weixin
 
 ```
 campus-server/             # 后端：pom.xml、src、API.md、uploads/（种子图片）、scripts/（验收脚本）
-campus-community-uni/      # 前端：src/pages（27 页）、src/components（13 组件）、src/stores（5 Store）
+campus-community-uni/      # 前端：src/pages（28 页）、src/components（13 组件）、src/stores（5 Store）
 ```

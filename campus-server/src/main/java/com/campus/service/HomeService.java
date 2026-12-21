@@ -13,6 +13,7 @@ import com.campus.repository.MessageRepository;
 import com.campus.repository.NotificationRepository;
 import com.campus.repository.PostLikeRepository;
 import com.campus.repository.PostRepository;
+import com.campus.repository.UserBlockRepository;
 import com.campus.repository.UserRepository;
 import com.campus.security.LoginUser;
 import org.springframework.stereotype.Service;
@@ -39,6 +40,7 @@ public class HomeService {
     private final NotificationRepository notificationRepository;
     private final MessageRepository messageRepository;
     private final PostService postService;
+    private final UserBlockRepository userBlockRepository;
 
     public HomeService(AnnouncementRepository announcementRepository,
                        ActivityRepository activityRepository,
@@ -48,7 +50,8 @@ public class HomeService {
                        UserRepository userRepository,
                        NotificationRepository notificationRepository,
                        MessageRepository messageRepository,
-                       PostService postService) {
+                       PostService postService,
+                       UserBlockRepository userBlockRepository) {
         this.announcementRepository = announcementRepository;
         this.activityRepository = activityRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -58,6 +61,7 @@ public class HomeService {
         this.notificationRepository = notificationRepository;
         this.messageRepository = messageRepository;
         this.postService = postService;
+        this.userBlockRepository = userBlockRepository;
     }
 
     @Transactional(readOnly = true)
@@ -103,6 +107,12 @@ public class HomeService {
 
         List<Post> hotPostList = postRepository
                 .findTop5ByStatusOrderByLikeCountDescCreateTimeDesc("approved");
+        List<Long> blockedUserIds = userBlockRepository.findBlockedUserIds(loginUser.id());
+        if (!blockedUserIds.isEmpty()) {
+            hotPostList = hotPostList.stream()
+                    .filter(post -> !blockedUserIds.contains(post.getUserId()))
+                    .toList();
+        }
         hotPostList = hotPostList.size() > 3 ? hotPostList.subList(0, 3) : hotPostList;
         List<Map<String, Object>> hotPosts = postService.mapPosts(hotPostList, loginUser.id());
 
