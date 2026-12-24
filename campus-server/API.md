@@ -100,7 +100,7 @@
 报名表单一律走 `POST /enroll`，成功后生成通知；签到成功后按活动 `points` 给用户加积分并写通知。
 **补签规则**：活动结束（`now > endTime`）后，已报名但未签到的学生可提交补签申请 `{reason, image}`（理由≤200字、到场图片必填，图片为上传后 `/uploads/...` 地址）。同一报名仅允许一份补签申请：提交后 `makeupStatus=pending`（显示「补签审核中」）；负责人 `approve` → `approved`，同时 `enrollment.status=checked_in`（按已签到处理：可评价、计入签到统计、发放活动积分并通知）；`reject` → `rejected`（`status` 仍为 enrolled，显示「未参与」，不能再次申请）。从未申请过且活动已结束未签到的报名 `makeupStatus=null`，前端按钮显示橙色「待补签」。
 **签到 / 评价时间规则**：签到窗口 = `startTime ~ endTime`（未开始或已结束返回 400）；取消报名只能在 `signupDeadline` 之前（截止后返回 400「报名已截止，无法取消报名」）；评价在活动结束后（`now >= endTime`）才开放，且要求已签到。
-**签到方式**：`signinType=code` 使用 4 位签到码；`signinType=qr` 的二维码内容为 `http(s)://<host>/#/pages/activity/signin?id=<activityId>&code=<signinCode>`（学生签到页不显示签到码输入框：二维码活动页提供「扫一扫签到」按钮调用 `uni.scanCode`，校验二维码属于本活动后自动调用签到；也支持手机系统相机 / 微信扫一扫直接打开链接，页面显示「已识别签到二维码」与确认签到按钮，后台自动带入签到码）。两种方式都调用同一个 `POST /checkin {code}` 校验。
+**签到方式**：`signinType=code` 使用 4 位签到码；`signinType=qr` 的二维码内容为 `http(s)://<host>/#/pages/activity/signin?id=<activityId>&code=<signinCode>`（学生签到页不显示签到码输入框：H5 浏览器用「拍照识别二维码」调起相机拍照 / 相册选图，`jsQR` 本地解码，无需 HTTPS/App/微信；微信小程序 / App 点击「扫一扫签到」调用 `uni.scanCode`；也支持手机系统相机 / 微信扫一扫直接打开链接，页面显示「已识别签到二维码」与确认签到按钮，后台自动带入签到码）。两种方式都调用同一个 `POST /checkin {code}` 校验。
 点赞复用 likes 表（`target_type=activity`、`target_id=活动 id`，唯一约束 target_type+target_id+user_id 防止重复点赞）：`POST /like` 切换并返回 `{liked, likeCount}`；列表项与详情都返回 `likeCount`，详情返回 `liked`；删除活动时按 target_type/target_id 清理点赞。
 
 **删除活动规则**：`DELETE /api/activities/{id}` 仅活动创建教师或管理员可调用；`status=closed`、已过 `signupDeadline` 或已过 `endTime` 时返回 400（报名已截止 / 活动已结束，无法删除）；否则级联删除该活动的报名、评价、收藏、点赞记录以及 `ref_type=activity, ref_id=id` 的旧通知，并为未取消报名的学生各写一条「活动已取消」通知（`type=activity, refType=activity, refId=null`），返回 `{success:true, id, notified}`。

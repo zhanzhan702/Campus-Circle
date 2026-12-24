@@ -18,7 +18,7 @@
               <so-icon type="scan" size="44" color="#3b6ef6"></so-icon>
             </view>
             <text class="qr-title">{{ code ? '已识别签到二维码' : '扫描签到二维码' }}</text>
-            <text class="qr-sub">{{ code ? '点击下方按钮确认签到' : '点击下方按钮唤起扫一扫，扫描负责人展示的二维码' }}</text>
+            <text class="qr-sub">{{ code ? '点击下方按钮确认签到' : (isH5 ? '拍照或从相册选择负责人展示的二维码图片进行识别' : '点击下方按钮唤起扫一扫，扫描负责人展示的二维码') }}</text>
           </view>
           <view
             v-if="code"
@@ -31,9 +31,9 @@
             class="btn btn-primary btn-block submit-btn scan-btn"
             :class="{ 'btn-disabled': submitting || scanning }"
             @click="scanAndSignin"
-          >{{ submitting ? '签到中…' : (scanning ? '识别中…' : '扫一扫签到') }}</view>
-          <view v-if="code" class="rescan-link" @click="scanAndSignin">重新扫一扫</view>
-          <view class="tips">请使用「扫一扫」扫描活动负责人展示的二维码；若当前环境不支持应用内扫一扫，请用手机系统相机或微信扫一扫扫描二维码。</view>
+          >{{ submitting ? '签到中…' : (scanning ? '识别中…' : (isH5 ? '拍照识别二维码' : '扫一扫签到')) }}</view>
+          <view v-if="code" class="rescan-link" @click="scanAndSignin">{{ isH5 ? '重新选择二维码图片' : '重新扫一扫' }}</view>
+          <view class="tips">{{ isH5 ? '点击按钮后可用手机相机拍摄负责人展示的二维码，或从相册选择二维码图片识别；也可以直接用系统相机扫码打开本页。' : '请使用「扫一扫」扫描活动负责人展示的二维码；若当前环境不支持应用内扫一扫，请用手机系统相机或微信扫一扫扫描二维码。' }}</view>
         </template>
 
         <template v-else-if="signinType === 'code'">
@@ -67,6 +67,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import { get } from '@/utils/request'
 import { useActivityStore } from '@/stores/activity'
 import { useUiStore } from '@/stores/ui'
+import jsQR from 'jsqr'
 
 const activityStore = useActivityStore()
 const ui = useUiStore()
@@ -81,6 +82,7 @@ const loading = ref(true)
 const scanning = ref(false)
 const submitting = ref(false)
 const success = ref(false)
+const isH5 = typeof window !== 'undefined' && typeof document !== 'undefined'
 
 onLoad(async (options) => {
   id.value = Number(options.id || 0)
@@ -135,6 +137,14 @@ function handleScanResult(raw) {
 
 function scanAndSignin() {
   if (submitting.value || scanning.value) return
+  if (isH5) {
+    pickQrImage()
+    return
+  }
+  scanWithUni()
+}
+
+function scanWithUni() {
   if (typeof uni.scanCode !== 'function') {
     ui.toast('当前环境不支持应用内扫一扫，请用手机系统相机或微信扫一扫扫描二维码')
     return
@@ -154,6 +164,63 @@ function scanAndSignin() {
       ui.toast('当前环境不支持应用内扫一扫，请用手机系统相机或微信扫一扫扫描二维码')
     }
   })
+}
+
+function pickQrImage() {
+  if (scanning.value || submitting.value) return
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'image/*'
+  input.setAttribute('capture', 'environment')
+  input.style.position = 'fixed'
+  input.style.left = '-9999px'
+  input.style.top = '0'
+  input.onchange = () => {
+    const file = input.files && input.files[0]
+    if (input.parentNode) input.parentNode.removeChild(input)
+    if (file) decodeQrImage(file)
+  }
+  document.body.appendChild(input)
+  input.click()
+}
+
+function decodeQrImage(file) {
+  scanning.value = true
+  const objectUrl = URL.createObjectURL(file)
+  const image = new Image()
+  image.onload = () => {
+    let raw = ''
+    try {
+      const maxSide = 1200
+      const naturalWidth = image.naturalWidth || image.width
+      const naturalHeight = image.naturalHeight || image.height
+      const scale = Math.min(1, maxSide / Math.max(naturalWidth, naturalHeight))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(naturalWidth * scale))
+      canvas.height = Math.max(1, Math.round(naturalHeight * scale))
+      const context = canvas.getContext('2d')
+      context.drawImage(image, 0, 0, canvas.width, canvas.height)
+      const imageData = context.getImageData(0, 0, canvas.width, canvas.height)
+      const result = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'attemptBoth' })
+      if (result && result.data) raw = result.data
+    } catch (e) {
+      raw = ''
+    } finally {
+      URL.revokeObjectURL(objectUrl)
+      scanning.value = false
+    }
+    if (raw) {
+      handleScanResult(raw)
+    } else {
+      ui.toast('未识别到二维码，请拍清晰完整的二维码图片后重试')
+    }
+  }
+  image.onerror = () => {
+    URL.revokeObjectURL(objectUrl)
+    scanning.value = false
+    ui.toast('二维码图片读取失败，请重新选择')
+  }
+  image.src = objectUrl
 }
 
 async function submit() {
