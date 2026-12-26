@@ -10,8 +10,8 @@ def build(doc):
 
     para(doc,
          '本章按「配置文件—页面—子组件—状态管理—接口与异常—动态交互」的顺序说明实现细节。'
-         '前端工程共 55 个源文件、约 6800 行代码（含注释与样式），其中 27 个页面、13 个子组件、5 个 Pinia Store；'
-         '后端工程 63 个 Java 文件、约 4700 行代码，包含 12 个实体与仓库、12 个 Service、11 个 Controller 以及 13 个单元/集成测试。')
+         '前端工程共 57 个源文件、约 8500 行代码（含注释与样式），其中 28 个页面、13 个子组件、5 个 Pinia Store；'
+         '后端工程 78 个 Java 文件、约 7200 行代码，包含 15 个实体与仓库、12 个 Service、13 个 Controller 以及 23 个单元/集成测试。')
 
     # ================= 3.1 配置文件 =================
     h2(doc, '3.1 主要配置文件及说明')
@@ -21,7 +21,7 @@ def build(doc):
     table(doc,
           ['文件', '作用', '关键配置'],
           [
-              ['src/pages.json', '注册 27 个页面、5 个 tabBar、窗口样式、下拉刷新', 'navigationStyle: custom；tabBar 5 项；首页/活动/消息开启下拉刷新'],
+              ['src/pages.json', '注册 28 个页面、5 个 tabBar、窗口样式、下拉刷新', 'navigationStyle: custom；tabBar 5 项；首页/活动/消息开启下拉刷新'],
               ['src/manifest.json', '应用名称、版本、H5 路由模式、小程序配置', 'H5 使用 hash 路由；mp-weixin 关闭域名校验'],
               ['vite.config.js', 'Vite + uni 插件、开发服务器端口', 'port 5181；文件监听改为轮询避免 Windows EBUSY'],
               ['src/main.js', '创建应用实例并挂载 Pinia', 'createSSRApp + app.use(createPinia())'],
@@ -49,9 +49,9 @@ def build(doc):
     { "path": "pages/message/list", "style": { "navigationStyle": "custom", "enablePullDownRefresh": true } },
     { "path": "pages/mine/mine", "style": { "navigationStyle": "custom" } },
     { "path": "pages/post/detail", "style": { "navigationBarTitleText": "动态详情" } },
-    { "path": "pages/teacher/activity-manage", "style": { "navigationBarTitleText": "活动管理" } },
+    { "path": "pages/mine/enrollments", "style": { "navigationBarTitleText": "我的活动" } },
     { "path": "pages/admin/review", "style": { "navigationBarTitleText": "内容审核" } }
-    // … 共 27 个页面
+    // … 共 28 个页面
   ],
   "tabBar": {
     "color": "#8a94a6", "selectedColor": "#3b6ef6",
@@ -265,11 +265,15 @@ const canSignin = computed(() => {
     h3(doc, '3.2.6 报名、签到与评价')
     para(doc,
          '报名页预填姓名、学号、班级与手机号，提交后调用 POST /api/activities/{id}/enroll，后端校验重复报名与名额后写库并发送报名成功通知。'
-         '签到页要求输入教师现场公布的 4 位签到码，后端校验活动、报名状态与签到码后把报名状态置为 checked_in，'
-         '按活动积分给用户加分并写积分通知；签到成功后可直接跳转评价页。'
+         '签到方式分为 4 位签到码与二维码：签到码活动输入教师现场公布的数字；二维码活动不显示输入框，'
+         'H5 使用「拍照识别二维码」调起相机拍照或相册选图，经 jsQR 本地解码并校验二维码归属后自动签到（无需 HTTPS/App/微信），'
+         '微信小程序/App 保留 uni.scanCode 扫一扫，链接直开则显示确认签到。'
+         '后端校验活动、报名状态与签到码后把报名状态置为 checked_in，按活动积分给用户加分并写积分通知；'
+         '签到成功后显示「签到成功」结果页（刷新/重进也按已签到的报名记录恢复），活动结束后可进入评价页；'
+         '未签到学生可在活动结束后提交补签理由与到场图片，由活动负责人审核。'
          '评价页使用星级组件与文字输入，后端只允许已签到的学生评价，且每个活动只能评价一次。')
     code_block(doc, '''
-// 签到
+// 签到：H5 二维码图片经 jsQR 解码 / 小程序用 uni.scanCode，结果统一交给 submit
 async function submit() {
   await activityStore.checkin(id.value, code.value.trim())
   success.value = true
@@ -289,14 +293,19 @@ async function submit() {
     para(doc,
          '消息页分为「私信」与「系统通知」两个 Tab：私信列表展示对方头像、姓名、最后一条消息、时间与未读数，'
          '点击进入聊天页；聊天页按气泡形式展示双方消息，支持文字发送与「活动卡片」分享（发送 type=activity 的消息，'
-         '接收方点击可跳转活动详情），并通过 6 秒轮询拉取新消息。系统通知按类型（活动/互动/审核/系统）展示，'
+         '接收方点击可跳转活动详情）。实时性由原生 WebSocket（/ws，事务提交后推送）提供：聊天页收到 message 事件立即追加消息并刷新未读，断线自动重连；REST 仍用于首屏加载与补漏。系统通知按类型（活动/互动/审核/系统）展示，'
          '支持标记已读与一键全部已读，点击通知可跳转到对应的动态或活动详情。')
     code_block(doc, '''
-// 聊天页：打开会话后轮询
+// 聊天页：进入页面加载历史，WebSocket 实时追加新消息
 onLoad((options) => {
   conversationId.value = Number(options.id)
   loadMessages()
-  timer = setInterval(loadMessages, 6000)     // 6 秒拉取新消息
+})
+
+// message store：统一处理 WebSocket 事件与未读数
+onSocketEvent('message', (data) => {
+  applyUnreadCounts(data.unreadMessages, data.unreadNotifications)
+  fetchConversations()
 })
 
 async function send() {
@@ -312,14 +321,16 @@ await message.sendMessage(conversationId.value, {
 
     h3(doc, '3.2.8 我的页面：按角色展示功能菜单')
     para(doc,
-         '我的页展示头像、姓名、角色标签、学院班级、个性签名与积分，并提供「我的动态/报名/收藏/评价」四个数据入口。'
+         '我的页展示头像、姓名、角色标签、学院班级、个性签名与积分，并提供「我的动态/活动/收藏/未读消息」四个数据入口。'
+         '未读消息直接读取 message store 的 unreadMessages + unreadNotifications，WebSocket 收到新私信/通知或已读变化时实时增减，点击进入消息页。'
          '功能菜单根据角色动态渲染：教师额外出现「发布活动/活动管理」，管理员额外出现「内容审核/通知管理/用户管理」，'
-         '学生只看到编辑资料与关于。数据通过 /api/my/overview 一次聚合返回，减少请求次数。')
+         '所有角色可进入「黑名单」；学生只看到编辑资料与关于。数据通过 /api/my/overview 一次聚合返回，减少请求次数。')
     code_block(doc, '''
 async function loadOverview() {
   const data = await get('/api/my/overview')
   overview.value = { ...overview.value, ...data }
-  // { posts, enrollments, favorites, notifications, unreadMessages, points, pendingPosts }
+  // { posts, enrollments, favorites, notifications, unreadMessages, unreadNotifications, points, pendingPosts }
+// 未读消息数字：computed(() => message.unreadMessages + message.unreadNotifications)
 }
 
 // 模板中按角色渲染
@@ -328,20 +339,18 @@ async function loadOverview() {
 
     h3(doc, '3.2.9 教师端：发布活动与活动管理')
     para(doc,
-         '教师发布活动页包含名称、分类、地点、开始/结束/报名截止时间（日期+时间选择器）、人数上限、积分、'
-         '是否需要签到、4 位签到码、封面上传与活动介绍，提交后由后端生成活动并进入活动管理页。'
-         '活动管理页会显示该活动的签到码（仅活动创建教师与管理员可见），方便老师现场公布；'
-         '学生端查询活动详情时后端不返回签到码，避免学生自行签到。'
-         '活动管理页横向展示我发布的活动，选中后展示该活动的报名名单（学生姓名、班级、备注、签到状态），'
-         '并可切换到签到统计（报名人数、已签到、未签到、签到率、总积分），方便教师现场核对。'
-         '对于报名未截止且尚未结束的活动，活动创建教师（或管理员）可在管理页或详情页删除：删除前二次确认，'
+         '教师发布活动页包含名称、分类多选（activity_category_rel 多对多）、地点、开始/结束/报名截止时间（日期+时间选择器）、人数上限、积分、'
+         '是否需要签到、签到方式（签到码/二维码）与 4 位签到码、封面上传与活动介绍，提交后进入「我的活动」。'
+         '「我的活动」统一展示我报名的和发布的活动，并提供报名名单、签到统计、补签审核入口；'
+         '该页会显示活动的签到码（仅活动创建教师与管理员可见），学生端查询活动详情时后端不返回签到码。'
+         '对于报名未截止且尚未结束的活动，活动创建教师（或管理员）可在我的活动或详情页删除：删除前二次确认，'
          '后端校验创建者与报名截止时间后级联清理该活动的报名、评价、收藏与旧通知，并给已报名学生发送「活动已取消」通知；'
          '报名已截止或活动已结束的活动不显示删除入口，接口也会返回 400。')
     code_block(doc, '''
 async function submit() {
   const payload = {
     title: form.title.trim(),
-    category: form.category,
+    categoryIds: form.categoryIds,
     location: form.location.trim(),
     startTime: startDate.value + ' ' + startTime.value + ':00',
     endTime: endDate.value + ' ' + endTime.value + ':00',
@@ -354,7 +363,7 @@ async function submit() {
     content: form.content
   }
   const res = await post('/api/activities', payload)
-  uni.redirectTo({ url: '/pages/teacher/activity-manage?id=' + res.id })
+  uni.redirectTo({ url: '/pages/mine/enrollments?manage=' + res.id })
 }''')
 
     h3(doc, '3.2.10 管理员端：内容审核、通知与用户管理')

@@ -20,9 +20,9 @@ def build(doc):
          '同时学生工作部门/社团发布活动，学生报名、签到、评价，所有变化通过通知触达」。'
          '据此确定了三条核心闭环：内容互动闭环、活动闭环与通知触达闭环，并命名为「校园圈」。')
     para(doc,
-         '建设目标可以概括为四点：一是 27 个页面覆盖「浏览—发布—互动—报名—签到—评价—管理」的完整链路；'
+         '建设目标可以概括为四点：一是 28 个页面覆盖「浏览—发布—互动—报名—签到—评价—管理」的完整链路；'
          '二是前端基于 uni-app + Vue 3 + Pinia 实现，一套代码可编译到 H5 与微信小程序；'
-         '三是后端使用 Spring Boot 4.1.2 + JPA + MySQL 8 提供真实接口与 12 张数据表，'
+         '三是后端使用 Spring Boot 4.1.2 + JPA + MySQL 8 提供真实接口与 17 张数据表，'
          '登录鉴权、报名校验、签到、内容审核等业务规则全部在后端实现；'
          '四是三种角色（学生、教师、管理员）看到不同的导航与操作，体现真实的权限差异。')
 
@@ -51,12 +51,12 @@ def build(doc):
           ['编号', '功能域', '功能说明', '对应页面'],
           [
               ['FR-01', '登录与资料', '账号密码登录、注册、JWT 持久化、编辑个人资料', '登录、注册、编辑资料'],
-              ['FR-02', '动态广场', '信息流（最新/最热）、话题筛选、搜索、九宫格图片、动态类型（日常/求助/失物招领）', '首页、话题与搜索'],
+              ['FR-02', '动态广场', '信息流（最新/最热）、话题多选/筛选（多对多）、搜索、九宫格图片、动态类型（日常/求助/失物招领）', '首页、话题与搜索'],
               ['FR-03', '评论点赞收藏', '动态与活动点赞、评论与回复、评论点赞、收藏动态/活动', '动态详情、活动详情、我的收藏'],
-              ['FR-04', '私信与通知', '一对一私信、消息列表、未读红点、系统通知、通知详情跳转', '消息中心、私信聊天、系统通知'],
-              ['FR-05', '活动报名', '活动列表与详情、报名表单、取消报名、我的报名', '活动列表、活动详情、报名、我的报名'],
-              ['FR-06', '签到与评价', '4 位签到码签到、签到积分、已签到学生评分与文字评价', '签到、评价、活动详情'],
-              ['FR-07', '教师端', '发布活动、报名名单、签到统计、删除报名未截止的活动（级联清理并通知报名学生）', '发布活动、活动管理'],
+              ['FR-04', '私信与通知', '一对一私信、消息列表、未读红点/我的页实时未读、系统通知、通知详情跳转、用户黑名单（限制私信/屏蔽动态）', '消息中心、私信聊天、系统通知、黑名单'],
+              ['FR-05', '活动报名', '活动列表与分类多选（多对多）、详情、报名表单与取消、我的活动', '活动列表、活动详情、报名、我的活动'],
+              ['FR-06', '签到与评价', '4 位签到码或二维码签到（H5 拍照识别/小程序扫一扫）、补签申请与审核、签到积分、已签到学生评分与文字评价', '签到、评价、活动详情、补签申请'],
+              ['FR-07', '教师端', '发布活动（多选分类）、我的活动合并管理、报名名单、签到统计、补签审核、删除报名未截止的活动（级联清理并通知报名学生）', '发布活动、我的活动'],
               ['FR-08', '管理员端', '内容审核（通过/驳回/隐藏并通知作者）、通知与公告管理、用户管理', '内容审核、通知管理、用户管理'],
           ],
           widths=[1.6, 3.2, 8.6, 3.4],
@@ -95,8 +95,8 @@ def build(doc):
     para(doc,
          '前端运行在 Node.js 24 环境，使用 uni-app 3.0（Vue 3 编译器）+ Vue 3.4.21 + Vite 5.2.8 + Pinia 2.1.7，'
          'H5 开发服务器监听 5181 端口；后端使用 Java 17 + Spring Boot 4.1.2 + Spring Data JPA + Spring Security + MySQL 8，'
-         '监听 3100 端口，数据库为 campus_community（12 张表）。'
-         '验收标准共 20 项，覆盖学生、教师、管理员三种角色的核心操作（含删除报名未截止活动、活动点赞）与多端构建，要求在 H5 端逐项通过且控制台无未处理异常。')
+         '监听 3100 端口，数据库为 campus_community（17 张表）。'
+         '基础验收标准 20 项，覆盖学生、教师、管理员三种角色的核心操作（含删除报名未截止活动、活动点赞）与多端构建；后续迭代又追加多对多话题/分类、用户黑名单、H5 二维码拍照识别、实时未读等 4 项专项验收（第 4 章合计 24 项），要求在 H5 端逐项通过且控制台无未处理异常。')
 
     # ======================== 二 WEB前端总体设计 ========================
     h1(doc, '二 WEB前端总体设计')
@@ -114,7 +114,7 @@ def build(doc):
               ['状态管理', 'Pinia 2.1.7', '登录态、动态列表、活动、消息、界面状态'],
               ['样式', 'SCSS + rpx 响应式单位', '主题变量、全局样式、移动端适配'],
               ['后端框架', 'Spring Boot 4.1.2 / Java 17', 'REST 接口、参数校验、全局异常处理'],
-              ['持久层', 'Spring Data JPA + MySQL 8', '12 张表、自动建表、分页查询'],
+              ['持久层', 'Spring Data JPA + MySQL 8', '17 张表、自动建表、分页查询'],
               ['安全', 'Spring Security 7 + JWT（HS256）', '无状态鉴权、角色拦截'],
               ['文件', '本地 uploads/ 静态目录', '活动封面、动态图片、公告图片'],
               ['前端工具', 'VS Code、Chrome 移动模拟（390×844）、微信开发者工具', '编码、联调、多端验证'],
@@ -126,9 +126,10 @@ def build(doc):
     h2(doc, '2.2 后端服务与数据库说明')
     para(doc,
          '后端是独立部署的 Spring Boot 服务（端口 3100），提供 /api/** 下的 REST 接口，'
-         '使用 JWT 做无状态鉴权，使用 JPA 管理 12 张核心表：users（用户）、posts（动态）、comments（评论）、'
+         '使用 JWT 做无状态鉴权，使用 JPA 管理 17 张表：users（用户）、posts（动态）、comments（评论）、'
          'likes（点赞）、favorites（收藏）、activities（活动）、enrollments（报名）、evaluations（评价）、'
-         'conversations（私信会话）、messages（私信消息）、notifications（通知）、announcements（公告）。'
+         'conversations（私信会话）、messages（私信消息）、notifications（通知）、announcements（公告）、'
+         'topics（话题字典）、post_topics（动态↔话题）、activity_categories（活动分类字典）、activity_category_rel（活动↔活动分类）、user_blocks（用户黑名单）。'
          '表结构与接口契约记录在 campus-server/API.md 中，前端严格按契约开发。')
     para(doc,
          '后端启动时由 JPA 自动建表，并由数据初始化器写入演示数据：23 个用户（学生、教师、管理员）、'
@@ -139,13 +140,16 @@ def build(doc):
           [
               ['/api/auth', 'POST /login、POST /register、GET /me、PUT /profile', '登录、注册、当前用户与资料修改'],
               ['/api/posts', 'GET /posts、GET /posts/{id}、POST /posts、POST like/favorite、GET/POST comments', '动态列表、详情、发布、点赞收藏、评论'],
-              ['/api/topics', 'GET /topics', '话题聚合（按话题统计动态数量）'],
+              ['/api/topics', 'GET /topics', '话题字典与聚合（post_topics 多对多，按话题统计动态数量）'],
+              ['/api/activity-categories', 'GET /activity-categories', '活动分类字典（发布活动/筛选）'],
+              ['/api/blocks', 'GET /blocks、POST/DELETE /blocks/{userId}', '用户黑名单：列表、加入、移出'],
+              ['/api/users', 'GET /users/search、GET /users/{id}', '用户搜索、公开资料（含 blocked/blockedBy 标记）'],
               ['/api/activities', 'GET /activities、GET /activities/{id}、POST /activities、DELETE /activities/{id}、POST /{id}/like、POST /enroll、DELETE /enroll、POST /checkin、POST /evaluate', '活动列表、详情、发布、删除（报名未截止）、点赞、报名与取消、签到、评价'],
               ['/api/messages', 'GET /conversations、GET/POST /conversations/{id}/messages、GET unread-count', '私信会话与消息、未读数'],
               ['/api/notifications', 'GET /notifications、POST /{id}/read、POST read-all、GET unread-count', '系统通知与已读状态'],
               ['/api/announcements', 'GET /announcements、POST、PUT、DELETE', '公告与首页轮播'],
               ['/api/admin', 'GET /posts、POST /posts/{id}/review、GET /users、POST /users/{id}/status、POST /notifications', '内容审核、用户管理、系统通知'],
-              ['/api/my', 'GET /posts、/enrollments、/favorites、/evaluations、/overview', '我的页面数据聚合'],
+              ['/api/my', 'GET /posts、/activities、/enrollments、/favorites、/evaluations、/overview', '我的页面数据聚合'],
               ['/api/upload', 'POST /upload', '图片上传（jpg/png/webp/gif，≤5MB）'],
           ],
           widths=[3.4, 8.6, 3.4],
@@ -157,7 +161,7 @@ def build(doc):
          '系统分为移动端、后端服务与数据库三层，如图 2-1 所示。移动端内部再分为页面层、组件层、状态层（Pinia）'
          '与请求层：页面只负责编排与展示，状态层集中保存登录态与业务数据，请求层统一处理令牌注入、401 自动登出与错误提示。'
          '后端按 Spring Security → Controller → Service → Repository 分层，业务规则（审核、名额、签到码、未读数）'
-         '全部在 Service 层实现；数据库保存 12 张业务表，并通过 JPA 映射为实体。')
+         '全部在 Service 层实现；数据库保存 17 张表，并通过 JPA 映射为实体。')
     figure(doc, SHOTS + r'\dia-architecture.png', '图 2-1 系统总体架构（移动端 / 后端 / 数据库三层）', width_cm=15.4)
     para(doc,
          '这样的分层带来两点好处：一是前后端通过 API.md 契约解耦，页面不关心数据从哪来，接口变更只需改契约；'
@@ -166,11 +170,11 @@ def build(doc):
 
     h2(doc, '2.4 页面结构设计')
     para(doc,
-         '工程共 27 个页面，其中 5 个为 tabBar 页面（首页、活动、发布、消息、我的），'
-         '其余为详情页与角色页面（动态详情、话题搜索、个人主页、编辑资料、私信聊天、系统通知、'
-         '活动详情/报名/签到/评价、我的动态/报名/收藏/评价、教师发布活动与活动管理、'
+         '工程共 28 个页面，其中 5 个为 tabBar 页面（首页、活动、发布、消息、我的），'
+         '其余为详情页与角色页面（动态详情、话题搜索、个人主页、编辑资料、黑名单管理、私信聊天、系统通知、'
+         '活动详情/报名/签到/评价、我的动态/报名/收藏/评价、教师发布活动与我的活动、'
          '管理员内容审核/通知管理/用户管理、关于）。页面、组件、状态与工具层的组织关系如图 2-2 所示。')
-    figure(doc, SHOTS + r'\dia-pages.png', '图 2-2 页面结构图（27 个页面 / 13 个组件 / 5 个 Store）', width_cm=15.4)
+    figure(doc, SHOTS + r'\dia-pages.png', '图 2-2 页面结构图（28 个页面 / 13 个组件 / 5 个 Store）', width_cm=15.4)
     para(doc,
          '主要页面的路由、访问条件与内容见表 2-3。tabBar 使用 5 个入口，中部「发布」入口用于快速发动态；'
          '首页与活动页支持下拉刷新与上拉加载；后台页面（教师端、管理员端）在进入时校验角色，非授权角色自动返回。')
@@ -179,18 +183,19 @@ def build(doc):
           [
               ['pages/index/index', '首页', '登录后（tabBar）', '轮播公告、热门话题、近期活动、动态信息流（最新/最热）'],
               ['pages/activity/list', '活动', '登录后（tabBar）', '分类与状态筛选、搜索、活动卡片列表'],
-              ['pages/publish/publish', '发布', '登录后（tabBar）', '文字、九宫格图片、动态类型、话题选择'],
+              ['pages/publish/publish', '发布', '登录后（tabBar）', '文字、九宫格图片、动态类型、话题多选'],
               ['pages/message/list', '消息', '登录后（tabBar）', '私信会话与系统通知两个 Tab、未读红点'],
               ['pages/mine/mine', '我的', '登录后（tabBar）', '个人资料、数据概览、功能菜单（按角色显示教师/管理员入口）'],
               ['pages/post/detail', '动态详情', '登录后', '动态内容、点赞收藏、评论列表与底部评论弹层、私信作者'],
               ['pages/topic/topic', '话题与搜索', '登录后', '全部话题、话题下动态、关键词搜索'],
               ['pages/activity/detail', '活动详情', '登录后', '封面、时间地点、介绍、评价、报名/签到/评价入口'],
               ['pages/activity/signup', '活动报名', '登录后（学生）', '报名表单（姓名/学号/班级/手机/备注）'],
-              ['pages/activity/signin', '活动签到', '登录后（已报名）', '4 位签到码输入与签到结果'],
+              ['pages/activity/signin', '活动签到', '登录后（已报名）', '4 位签到码输入 / 二维码识别（H5 拍照选图 + jsQR，小程序/App 扫一扫）与签到成功结果'],
               ['pages/activity/evaluate', '活动评价', '登录后（已签到）', '星级评分与文字评价'],
-              ['pages/message/chat', '私信聊天', '登录后', '文字消息、活动卡片分享、6 秒轮询新消息'],
+              ['pages/message/chat', '私信聊天', '登录后', '文字消息、活动卡片分享、WebSocket 实时新消息'],
               ['pages/teacher/activity-edit', '发布活动', '教师/管理员', '活动表单：分类、时间、名额、积分、签到码、封面、介绍'],
-              ['pages/teacher/activity-manage', '活动管理', '教师/管理员', '我发布的活动、报名名单、签到统计、删除未截止活动'],
+              ['pages/mine/enrollments', '我的活动（含教师管理）', '登录后', '我报名的 + 我发布的活动、报名名单、签到统计/补签审核、删除未截止活动'],
+              ['pages/user/blocks', '黑名单管理', '登录后', '我的黑名单列表、移出黑名单'],
               ['pages/admin/review', '内容审核', '管理员', '待审核/已通过/已隐藏/未通过四个 Tab 与审核操作'],
               ['pages/admin/notices', '通知管理', '管理员', '发布公告与首页轮播、发送系统通知'],
               ['pages/admin/users', '用户管理', '管理员', '用户搜索、启用/禁用账号'],

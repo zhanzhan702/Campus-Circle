@@ -157,10 +157,21 @@ def drop_doc_grid(doc):
             sectPr.remove(grid)
 
 
+def apply_school_name(doc):
+    """Keep the school name edited in the submitted report when regenerating."""
+    for p in doc.paragraphs:
+        if '闽江学院计算机与大数据学院' in p.text:
+            for run in p.runs:
+                run.text = run.text.replace('闽江学院计算机与大数据学院', '闽江大学计算机与大数据学院')
+            if '闽江学院计算机与大数据学院' in p.text:
+                p.text = p.text.replace('闽江学院计算机与大数据学院', '闽江大学计算机与大数据学院')
+
+
 def build(pages):
     doc = Document(TEMPLATE)
     drop_doc_grid(doc)
     fill_cover(doc)
+    apply_school_name(doc)
     sect_break = clear_placeholders(doc)
     add_toc(doc, sect_break, pages)
 
