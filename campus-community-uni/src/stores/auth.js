@@ -40,7 +40,12 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     restore() {
       const cache = readCache()
-      if (!cache || !cache.token) return false
+      if (!cache || !cache.token) {
+        // 本地缓存已失效/被清理时，同步清空 Pinia 内状态，避免仍被当成已登录
+        this.token = ''
+        this.user = null
+        return false
+      }
       this.token = cache.token
       this.user = cache.user || null
       return true

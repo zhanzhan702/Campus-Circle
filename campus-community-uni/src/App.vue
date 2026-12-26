@@ -5,6 +5,10 @@ import { useMessageStore } from '@/stores/message'
 
 onLaunch(() => {
   const auth = useAuthStore()
+  // 401/登录过期时会发出 campus:logout：立即清空 Pinia 登录态，避免登录页读到残留 token 又跳回首页形成循环
+  uni.$on('campus:logout', () => {
+    auth.logout()
+  })
   auth.restore()
   if (auth.isLoggedIn) {
     // 启动时同步一次未读数（私信 + 通知），用于 tabBar 红点

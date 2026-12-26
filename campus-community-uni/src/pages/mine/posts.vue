@@ -37,7 +37,9 @@ onShow(() => {
 async function load() {
   loading.value = true
   try {
-    list.value = (await get('/api/my/posts')) || []
+    const res = await get('/api/my/posts', { page: 1, pageSize: 100 })
+    // 接口返回分页对象 {list,total,page,pageSize}，模板需要的是动态数组
+    list.value = Array.isArray(res) ? res : (res.list || [])
   } catch (e) {
     ui.toast(e.message)
   } finally {

@@ -81,6 +81,12 @@ try{
    let mine=await api(st,'GET','/api/my/activities'); let item=mine.data.find(x=>x.activityId===ids.qr1)
    check('文件识别签到后接口 enrollStatus=checked_in', item && item.enrollStatus==='checked_in', item && item.enrollStatus)
    await page.screenshot(OUT+'\\02-qr-signin-scan-success.png')
+   // 移动浏览器拍照/选图后可能刷新当前页：已签到状态应能从服务端恢复并继续显示签到成功
+   await page.evaluate('location.reload()'); await sleep(1500)
+   await page.waitFor(`document.querySelector('.section-title') && document.body.innerText.includes('活动签到')`,30000); await sleep(1000)
+   const restored=await page.evaluate(`({success:!!document.querySelector('.success-box'), scanBtn:!!document.querySelector('.scan-btn'), text:document.body.innerText.replace(/\\s+/g,' ').slice(0,220)})`)
+   check('签到成功页刷新后仍显示「签到成功」（按已签到状态恢复，不回到扫码按钮）', restored.success && restored.text.includes('签到成功') && !restored.scanBtn, restored)
+   await page.screenshot(OUT+'\\02b-qr-signin-success-after-reload.png')
  }
 
  // ---- 二维码链接直开（外部相机扫二维码打开，?code=）----

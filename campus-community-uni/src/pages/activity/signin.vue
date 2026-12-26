@@ -99,6 +99,10 @@ onLoad(async (options) => {
     points.value = detail.points
     signinType.value = detail.signinType === 'qr' ? 'qr' : 'code'
     ended.value = !!detail.endTime && new Date(String(detail.endTime).replace(' ', 'T')).getTime() <= Date.now()
+    // 移动浏览器拍照/选图返回后可能刷新页面；已签到状态从详情中的报名记录恢复，保持「签到成功」结果页
+    if (detail.enrollment && detail.enrollment.status === 'checked_in') {
+      success.value = true
+    }
   } catch (e) {
     ui.toast(e.message)
   } finally {

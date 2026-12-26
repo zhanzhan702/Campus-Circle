@@ -38,8 +38,12 @@ function handleUnauthorized(message) {
   redirecting = true
   uni.showToast({ title: message || '登录已过期，请重新登录', icon: 'none' })
   setTimeout(() => {
-    redirecting = false
-    uni.reLaunch({ url: '/pages/login/login' })
+    uni.reLaunch({
+      url: '/pages/login/login',
+      complete: () => {
+        redirecting = false
+      }
+    })
   }, 500)
 }
 
