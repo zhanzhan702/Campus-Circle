@@ -62,10 +62,13 @@ npm run dev        # 等价 npm run dev:h5；启动后终端自动打印手机�
 2. 启动前端 `npm run dev` 后，终端会自动打印「校园圈 · 手机 / 局域网访问」提示框，给出本机局域网 IP 与手机访问地址 `http://<电脑IP>:5181`；
 3. 手机浏览器打开该地址并登录即可（例如 `http://192.168.1.23:5181`）；不要用 `localhost`；
 4. 手机打不开时：关闭 VPN/代理，确认路由器未开 AP 隔离，并用管理员 PowerShell 执行 `New-NetFirewallRule -DisplayName "校园圈 5181/3100" -Direction Inbound -Protocol TCP -LocalPort 5181,3100 -Action Allow -Profile Private` 为 5181/3100 添加专用网络入站规则。
+5. 手机浏览器签到：二维码活动的签到页点击「拍照识别二维码」，可调起手机相机拍照或从相册选二维码图片，使用 jsQR 在本地识别后自动签到（无需 HTTPS、App 或微信）；刷新后已签到状态仍显示成功。系统相机/微信扫描二维码链接也可直接打开确认签到。
 
 > 局域网访问：`npm run dev` 启动就绪后，终端会打印「校园圈 · 手机 / 局域网访问」提示框（真实网卡 IP，自动跳过 WSL/Hyper-V 虚拟网卡），直接给出 `http://<电脑IP>:5181`，无需手查 IP。
 
 > 实时推送：登录后前端自动连接 `ws://<当前主机>:3100/ws?token=<JWT>`（复用 3100 端口，无需额外配置/端口）；25 秒心跳、断线自动重连，离线期间的新消息/新通知在进入页面或重连后由 REST 补齐。
+>
+> 「我的」页的「未读消息」直接读取消息 store 的 `unreadMessages + unreadNotifications`，收到 WebSocket 推送时实时变化；它显示私信未读 + 系统通知未读的总数，点击进入消息页。
 
 ### 构建微信小程序
 

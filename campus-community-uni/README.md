@@ -171,7 +171,7 @@ npm run build:app
 - `auth`：token、user（role / points / avatarColor），`restore / login / register / fetchMe / updateProfile / logout`；
 - `feed`：动态列表 + 分页 + 话题 + 排序，点赞走**局部更新**（只改对应卡片的 liked / likeCount，不重拉列表）；
 - `activity`：活动列表与筛选、详情、报名/取消、**删除未截止活动（removeActivity，同步清理本地列表/我的报名缓存）**、**点赞/收藏（toggleLike/toggleFavorite，同步详情与列表缓存）**、签到、补签（applyMakeup / fetchMakeupRequests / reviewMakeup）、评价；`fetchMyActivities()` 走 `/api/my/activities`（我报名的 + 我发布的统一列表，含角色/阶段/签到评价/补签状态）；
-- `message`：私信会话、系统通知、两类未读数；WebSocket 实时事件接入（`utils/socket.js`：心跳、断线重连、事件订阅/分发）；收到 `message` / 重连 `connected` 事件时总是刷新会话列表（空列表也刷新，避免「还没有私信」时收到第一条私信只增加未读角标却看不到会话）；`fetchConversations` 用 `conversationsSeq` 丢弃过期响应，防止并发拉取把新会话覆盖回旧列表；
+- `message`：私信会话、系统通知、两类未读数；WebSocket 实时事件接入（`utils/socket.js`：心跳、断线重连、事件订阅/分发）；收到 `message` / 重连 `connected` 事件时总是刷新会话列表（空列表也刷新，避免「还没有私信」时收到第一条私信只增加未读角标却看不到会话）；`fetchConversations` 用 `conversationsSeq` 丢弃过期响应，防止并发拉取把新会话覆盖回旧列表；「我的」页「未读消息」直接读取本 store 的 `unreadMessages + unreadNotifications`，随 WebSocket 实时增减；点击进入消息页（私信+系统通知两个 tab）。
 - `ui`：tabBar 红点（消息 Tab index=3）、全局 toast / confirm。
 
 ### 3. 组件与跨端适配
