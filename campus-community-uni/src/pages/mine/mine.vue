@@ -29,7 +29,7 @@
         <stat-item label="我的动态" :value="overview.posts" color="#3b6ef6" @click="go('/pages/mine/posts')"></stat-item>
         <stat-item label="我的活动" :value="overview.activities || overview.enrollments" color="#16a34a" @click="go('/pages/mine/enrollments')"></stat-item>
         <stat-item label="我的收藏" :value="overview.favorites" color="#f59e0b" @click="go('/pages/mine/favorites')"></stat-item>
-        <stat-item label="未读消息" :value="overview.notifications" color="#db2777" @click="goNotice"></stat-item>
+        <stat-item label="未读消息" :value="unreadCount" color="#db2777" @click="goMessages"></stat-item>
       </view>
 
       <!-- 常用功能 -->
@@ -117,7 +117,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { get } from '@/utils/request'
 import { useAuthStore } from '@/stores/auth'
@@ -137,6 +137,8 @@ const overview = ref({
   points: 0,
   pendingPosts: 0
 })
+// 未读消息 = 私信未读 + 系统通知未读；直接读取 message store，WebSocket 推送更新后数字即时变化
+const unreadCount = computed(() => (Number(message.unreadMessages) || 0) + (Number(message.unreadNotifications) || 0))
 
 onShow(() => {
   if (!check()) return
@@ -165,8 +167,8 @@ function goEdit() {
   uni.navigateTo({ url: '/pages/user/edit' })
 }
 
-function goNotice() {
-  uni.navigateTo({ url: '/pages/notice/list' })
+function goMessages() {
+  uni.switchTab({ url: '/pages/message/list' })
 }
 
 function handleLogout() {

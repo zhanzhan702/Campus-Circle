@@ -72,7 +72,7 @@ campus-server/
 ```powershell
 cd "D:\Code\vite\期末项目考核\campus-server"
 
-# 1) 测试（22 个用例：JwtUtil 6 个 + MockMvc/H2 集成 14 个 + WebSocket 集成 2 个）
+# 1) 测试（23 个用例：JwtUtil 6 个 + MockMvc/H2 集成 15 个 + WebSocket 集成 2 个）
 & "D:\maven-3.9.15\apache-maven-3.9.15\bin\mvn.cmd" -q -DskipTests=false test
 
 # 2) 打包
@@ -126,7 +126,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1
 报名→签到（signinCode）→评价→积分、私信未读 +1、通知已读、图片上传与 `/uploads/**` 静态访问、
 管理员统计、CORS 等。最近一次结果：**PASS 60 / FAIL 0**（见 `scripts/verify-report.txt`）。
 
-另执行 `mvn test`：**22 / 22 通过**（JUnit 5 + MockMvc + H2 + JDK WebSocket 客户端；集成测试含活动删除、级联清理、活动点赞、WebSocket 握手鉴权与实时推送、签到时间窗/评价时间/取消截止/签到方式/我的活动、补签申请与审核全流程、活动推荐通知的角色过滤、公开用户搜索、动态/活动的多对多关联与筛选、用户黑名单与私信/动态过滤）。
+另执行 `mvn test`：**23 / 23 通过**（JUnit 5 + MockMvc + H2 + JDK WebSocket 客户端；集成测试含活动删除、级联清理、活动点赞、WebSocket 握手鉴权与实时推送、签到时间窗/评价时间/取消截止/签到方式/我的活动、补签申请与审核全流程、活动推荐通知的角色过滤、公开用户搜索、动态/活动的多对多关联与筛选、用户黑名单与私信/动态过滤、概览中的真实未读数 `unreadNotifications`）。
 - **v1.10.0 用户黑名单**：`user_blocks`（user_id, blocked_user_id, create_time）；`GET /api/blocks`、`POST/DELETE /api/blocks/{userId}`；被拉黑方 `openWith/send` 返回 403；当前用户拉黑的作者不会出现在 `/api/posts` 列表、详情（404）、首页热门与我的收藏；`GET /api/users/{id}` 返回 `blocked/blockedBy`。旧库迁移脚本：`sql/migration_v1.10.0_blacklist.sql`。
 - **v1.9.0 多对多**：动态通过 `post_topics` 关联多个 `topics`；活动通过 `activity_category_rel` 关联多个 `activity_categories`；`POST /api/posts` 支持 `topicIds[]`、`POST /api/activities` 支持 `categoryIds[]`（旧 `topic`/`category` 字符串仍兼容并写回第一条镜像）；`GET /api/topics` 返回 `{id,name,postCount}`；`GET /api/activity-categories` 返回活动分类字典；`GET /api/posts?topic=` 和 `GET /api/activities?category=` 按任一关联项筛选。旧库迁移脚本：`sql/migration_v1.9.0_m2m.sql`。
 - `GET /api/users/search?keyword=&page=&pageSize=`：首页搜索栏的公开用户搜索（仅启用账号；匹配姓名、学号/工号、学院、班级；姓名完全匹配优先；空关键词返回空列表）。
@@ -139,3 +139,5 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1
 3. **想重置数据**：停后端 → `DROP DATABASE campus_community;` → 重启后端，自动重建并重新播种。
 4. **端口 3100 被占用**：改 `src/main/resources/application.yml` 的 `server.port`，同时修改前端 `config.js` 的 `BASE_URL`。
 5. **Boot 4 配置差异**：使用 `spring-boot-starter-webmvc`、Security 7 的 `SecurityFilterChain`、Boot 4 测试注解包。
+
+- **我的页未读消息（v1.11.2）**：`/api/my/overview` 新增 `unreadNotifications`（`countByUserIdAndReadFlagFalse`）；`unreadMessages` 仍为私信未读；`notifications` 保留为通知总数。前端「我的」页直接显示 message store 的 `unreadMessages + unreadNotifications`，随 WebSocket 实时变化，点击进入消息页。

@@ -824,6 +824,29 @@ class CampusApiIntegrationTest {
     }
 
     @Test
+    void overviewExposesRealUnreadCounts() throws Exception {
+        String token = login("20240101", "123456");
+        MvcResult overview = mockMvc.perform(get("/api/my/overview")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadMessages").isNumber())
+                .andExpect(jsonPath("$.unreadNotifications").isNumber())
+                .andReturn();
+        int unreadMessages = ((Number) JsonPath.read(body(overview), "$.unreadMessages")).intValue();
+        int unreadNotifications = ((Number) JsonPath.read(body(overview), "$.unreadNotifications")).intValue();
+        int totalNotifications = ((Number) JsonPath.read(body(overview), "$.notifications")).intValue();
+        MvcResult messageUnread = mockMvc.perform(get("/api/messages/unread-count")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn();
+        MvcResult notificationUnread = mockMvc.perform(get("/api/notifications/unread-count")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(unreadMessages).isEqualTo(((Number) JsonPath.read(body(messageUnread), "$.count")).intValue());
+        assertThat(unreadNotifications).isEqualTo(((Number) JsonPath.read(body(notificationUnread), "$.count")).intValue());
+        assertThat(totalNotifications).isGreaterThanOrEqualTo(unreadNotifications);
+    }
+
+    @Test
     void userBlockPreventsMessagingAndHidesBlockedAuthorsPosts() throws Exception {
         String studentToken = login("20240101", "123456");
         String teacherToken = login("teacher", "123456");

@@ -299,6 +299,7 @@ public class MyService {
         result.put("favorites", favoriteRepository.countByUserId(loginUser.id()));
         result.put("notifications", notificationRepository.countByUserId(loginUser.id()));
         result.put("unreadMessages", messageRepository.countUnread(loginUser.id()));
+        result.put("unreadNotifications", notificationRepository.countByUserIdAndReadFlagFalse(loginUser.id()));
         result.put("points", user == null ? 0 : (user.getPoints() == null ? 0 : user.getPoints()));
         result.put("pendingPosts", "admin".equals(loginUser.role())
                 ? postRepository.countByStatus("pending") : 0);

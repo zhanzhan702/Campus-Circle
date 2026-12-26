@@ -161,7 +161,7 @@
 | GET | `/api/my/activities` | 我的活动（我报名的 + 我发布的，合并去重，含角色/阶段/状态） |
 | GET | `/api/my/favorites` | 我的收藏（动态 + 活动） |
 | GET | `/api/my/evaluations` | 我的评价 |
-| GET | `/api/my/overview` | 我的概览 `{posts, activities, enrollments, favorites, notifications, unreadMessages, points}` |
+| GET | `/api/my/overview` | 我的概览 `{posts, activities, enrollments, favorites, notifications, unreadMessages, unreadNotifications, points}` |
 | GET | `/api/home` | 首页聚合 `{banners, notices, activities, hotPosts, stats:{notifications, messages}}` |
 
 ## 9. 文件上传 `/api/upload`
@@ -209,7 +209,7 @@
 | GET `/api/my/enrollments` | 数组：`[{id, activityId, activityTitle, cover, startTime, endTime, location, points, enrollStatus:"enrolled"|"checked_in", displayStatus, needSignin, evaluated, createTime}]` |
 | GET `/api/my/favorites` | 数组：`[{id, targetType:"post"|"activity", post:完整post|null, activity:活动列表项|null, createTime}]` |
 | GET `/api/my/evaluations` | 数组：`[{id, activityId, activityTitle, score, content, createTime}]` |
-| GET `/api/my/overview` | `{posts, activities, enrollments, favorites, notifications, unreadMessages, points, pendingPosts}`（`pendingPosts` 仅管理员有意义，其他角色返回 0） |
+| GET `/api/my/overview` | `{posts, activities, enrollments, favorites, notifications, unreadMessages, unreadNotifications, points, pendingPosts}`；`unreadMessages`=私信未读数，`unreadNotifications`=系统通知未读数（v1.11.2 新增）；`notifications` 保留为通知总数（兼容字段，不是未读数）；`pendingPosts` 仅管理员有意义，其他角色返回 0 |
 | GET `/api/my/activities` | 数组：`[{activityId, title, cover, category, creatorId, creatorName, startTime, endTime, signupDeadline, location, points, displayStatus, phase:"pending"|"ongoing"|"finished", needSignin, signinType:"code"|"qr", role:"owner"|"participant", signupCount, signinCode(仅 role=owner 返回), enrollStatus, signinTime, evaluated, makeupStatus(null/pending/approved/rejected)}]`；我报名的（未取消）+ 我发布的去重合并，未结束在前、已结束在后 |
 
 ### 12.3 活动接口细化
